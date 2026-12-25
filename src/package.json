@@ -1,0 +1,23 @@
+{
+  "name": "@nimasu/quickito",
+  "version": "0.0.1",
+  "private": true,
+  "main": "./index.ts",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "@nimasu/config": "workspace:*",
+    "@nimasu/qk-db": "workspace:*",
+    "@nimasu/qk-enquiry": "workspace:*",
+    "@nimasu/qk-billing": "workspace:*",
+    "@nimasu/qk-compliance": "workspace:*",
+    "@nimasu/qk-shared": "workspace:*",
+    "@nimasu/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@nimasu/tsconfig": "workspace:*",
+    "typescript": "^5.4.5"
+  }
+}
+

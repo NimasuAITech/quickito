@@ -1,0 +1,17 @@
+{
+  "$schema": "./tooling/vertical-config/schema.json",
+  "id": "quickito",
+  "name": "Quickito (Manufacturing)",
+  "dbSchema": "quickito",
+  "dbPackage": "@nimasu/qk-db",
+  "schemaFiles": [
+    "src/db/src/schema/*.ts"
+  ],
+  "featureFlags": [
+    "qk:enquiry"
+  ],
+  "moduleIds": [
+    "qk-enquiry"
+  ]
+}
+

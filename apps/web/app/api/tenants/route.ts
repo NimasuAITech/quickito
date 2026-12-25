@@ -1,0 +1,135 @@
+import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@nimasu/auth/server";
+import {
+  db,
+  tenants,
+  tenantModules,
+  featureFlagOverrides,
+  memberships,
+  qkRoleAssignments,
+  qkCompanyProfile,
+  qkWarehouses,
+  users,
+} from "@/lib/active-db";
+import { eq } from "drizzle-orm";
+import { env } from "@nimasu/config";
+
+// Modules every new Quickito tenant gets (mirrors seed CORE_MODULE_IDS).
+const CORE_MODULE_IDS = [
+  "branding", "file-service", "notifications", "ai-gateway",
+  "qk-enquiry", "qk-inventory", "qk-bom", "qk-sales", "qk-purchase",
+];
+// Flags switched on for the trial (the shipped qk modules).
+const TRIAL_FLAGS = ["qk:enquiry", "qk:inventory", "qk:bom", "qk:sales", "qk:purchase"];
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function slugify(input: string): string {
+  return input
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40) || "tenant";
+}
+
+// Find a slug not already taken, appending -2, -3, … on collision.
+async function uniqueSlug(base: string): Promise<string> {
+  let candidate = base;
+  let n = 1;
+  // Bounded loop — slug space is effectively unlimited for a human company name.
+  while (true) {
+    const existing = await db.query.tenants.findFirst({ where: eq(tenants.slug, candidate) });
+    if (!existing) return candidate;
+    n += 1;
+    candidate = `${base}-${n}`;
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = (await req.json()) as {
+      companyName?: string;
+      email?: string;
+      password?: string;
+      contactName?: string;
+      phone?: string;
+    };
+
+    const companyName = body.companyName?.trim();
+    const email = body.email?.trim().toLowerCase();
+    const password = body.password ?? "";
+
+    if (!companyName || !email || !password) {
+      return NextResponse.json({ error: "Company name, email, and password are required" }, { status: 400 });
+    }
+    if (!EMAIL_RE.test(email)) {
+      return NextResponse.json({ error: "Enter a valid email address" }, { status: 400 });
+    }
+    if (password.length < 8) {
+      return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 });
+    }
+
+    // Pre-check duplicate email to avoid half-provisioned state (user creation is near-last).
+    const existingUser = await db.query.users.findFirst({ where: eq(users.email, email) });
+    if (existingUser) {
+      return NextResponse.json({ error: "An account with this email already exists" }, { status: 409 });
+    }
+
+    const slug = await uniqueSlug(slugify(companyName));
+
+    // 1. Tenant
+    const [tenant] = await db
+      .insert(tenants)
+      .values({ slug, name: companyName, status: "trial", metadata: { vertical: "quickito" } })
+      .returning();
+    if (!tenant) throw new Error("Failed to create tenant");
+    const tenantId = tenant.id;
+
+    // 2. Install core modules
+    await db.insert(tenantModules).values(
+      CORE_MODULE_IDS.map((moduleId) => ({ tenantId, moduleId, status: "active" as const, installedBy: null }))
+    ).onConflictDoNothing();
+
+    // 3. Enable trial feature flags
+    await db.insert(featureFlagOverrides).values(
+      TRIAL_FLAGS.map((flag) => ({ tenantId, flag, value: true }))
+    ).onConflictDoNothing();
+
+    // 4. Minimal company profile (seller block for documents)
+    await db.insert(qkCompanyProfile).values({
+      tenantId,
+      legalName: companyName,
+      tradeName: companyName,
+      email,
+      ...(body.phone ? { phone: body.phone.trim() } : {}),
+    }).onConflictDoNothing();
+
+    // 5. Default warehouse (so inventory / SO flows aren't empty)
+    await db.insert(qkWarehouses).values({
+      tenantId, code: "MAIN", name: "Main Store", isDefault: true,
+    }).onConflictDoNothing();
+
+    // 6. Owner user + credential via better-auth (guarantees login-compatible hash)
+    const signUp = await auth.api.signUpEmail({
+      body: { email, password, name: body.contactName?.trim() || companyName },
+    });
+    const userId = signUp?.user?.id;
+    if (!userId) throw new Error("Failed to create owner account");
+
+    // 7. Link user to the new tenant as owner + factory_admin
+    await db.insert(memberships).values({ tenantId, userId, role: "owner" }).onConflictDoNothing();
+    await db.insert(qkRoleAssignments).values({ tenantId, userId, qkRole: "factory_admin", grantedBy: userId }).onConflictDoNothing();
+
+    const domain = env.PLATFORM_DOMAIN ?? "localhost:3000";
+    const loginUrl = `${domain.includes("localhost") ? "http" : "https"}://${slug}.${domain}/sign-in`;
+
+    return NextResponse.json({ data: { slug, loginUrl } }, { status: 201 });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to provision tenant";
+    // better-auth throws on duplicate email too — surface as 409 when recognizable.
+    const status = /exist|already/i.test(message) ? 409 : 500;
+    return NextResponse.json({ error: message }, { status });
+  }
+}
+

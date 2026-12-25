@@ -1,0 +1,32 @@
+{
+  "name": "@nimasu/qk-db",
+  "version": "0.0.1",
+  "private": true,
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema/index.ts"
+  },
+  "scripts": {
+    "generate": "drizzle-kit generate --config drizzle.config.ts",
+    "migrate": "tsx src/migrate.ts",
+    "seed": "tsx src/seed.ts",
+    "studio": "drizzle-kit studio --config drizzle.config.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@nimasu/config": "workspace:*",
+    "@nimasu/db-core": "workspace:*",
+    "@nimasu/types": "workspace:*",
+    "drizzle-orm": "^0.36.4",
+    "postgres": "^3.4.9"
+  },
+  "devDependencies": {
+    "@nimasu/tsconfig": "workspace:*",
+    "@types/node": "^20.14.0",
+    "drizzle-kit": "^0.27.2",
+    "tsx": "^4.10.2",
+    "typescript": "^5.4.5"
+  }
+}
+

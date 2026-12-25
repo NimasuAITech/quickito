@@ -1,0 +1,14 @@
+{
+  "recommendations": [
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "bradlc.vscode-tailwindcss",
+    "Drizzle.drizzle-vscode",
+    "eamodio.gitlens",
+    "christian-kohler.path-intellisense",
+    "mikestead.dotenv",
+    "unifiedjs.vscode-mdx",
+    "ChakrabortyHritik.turbo-console-log"
+  ]
+}
+

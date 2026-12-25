@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://nimasu.dev/vertical-config.schema.json",
+  "title": "VerticalConfig",
+  "description": "Root <id>.vertical.json — declarative metadata for a self-contained vertical repo (which owns its apps/web).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "dbSchema", "dbPackage", "schemaFiles", "featureFlags", "moduleIds"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": {
+      "type": "string",
+      "description": "Vertical identifier, kebab-case (e.g. \"learnity\").",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "name": {
+      "type": "string",
+      "description": "Human-readable display name."
+    },
+    "dbSchema": {
+      "type": "string",
+      "description": "Postgres schema this vertical is emitted into (platform base + this vertical's tables). Threaded to drizzle via VERTICAL_SCHEMA.",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "dbPackage": {
+      "type": "string",
+      "description": "The vertical's own db package name (e.g. @nimasu/edu-db) — target of migrate/seed/generate."
+    },
+    "schemaFiles": {
+      "type": "array",
+      "description": "Glob(s) of Drizzle schema files owned by this vertical (documentation + verification).",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    },
+    "featureFlags": {
+      "type": "array",
+      "description": "Feature flag keys enabled for this vertical (must exist in FEATURE_FLAGS).",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    },
+    "moduleIds": {
+      "type": "array",
+      "description": "Module manifest ids belonging to this vertical.",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    }
+  }
+}
+

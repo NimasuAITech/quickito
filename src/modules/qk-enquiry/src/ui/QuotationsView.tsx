@@ -1,0 +1,92 @@
+"use client";
+
+import { Button } from "@nimasu/ui";
+import {
+  PageHeader,
+  DataTable,
+  ViewTabs,
+  ComingSoonView,
+  StatusBadge,
+  moneyInr,
+  dateShort,
+  type Column,
+  type StatusTone,
+} from "@nimasu/qk-shared/ui-kit";
+import { FileText, Plus, Sparkles } from "lucide-react";
+import Link from "next/link";
+
+const STATUS_TONE: Record<string, StatusTone> = {
+  draft: "neutral",
+  sent: "info",
+  accepted: "success",
+  rejected: "danger",
+  expired: "warning",
+};
+
+export interface QuotationRow {
+  id: string;
+  quotationNo: string;
+  version: number;
+  status: string;
+  validTill: Date | string | null;
+  grandTotal: string;
+  partyName: string | null;
+}
+
+export function QuotationsView({ quotations, canCreate = false }: { quotations: QuotationRow[]; canCreate?: boolean }) {
+  const columns: Column<QuotationRow>[] = [
+    {
+      key: "quotationNo",
+      header: "Quote",
+      render: (q) => (
+        <span className="font-mono text-xs font-semibold text-foreground">
+          {q.quotationNo}{q.version > 1 ? ` v${q.version}` : ""}
+        </span>
+      ),
+    },
+    { key: "partyName", header: "Customer", render: (q) => q.partyName ?? "—" },
+    { key: "status", header: "Status", render: (q) => <StatusBadge status={q.status} toneMap={STATUS_TONE} /> },
+    { key: "validTill", header: "Valid till", render: (q) => dateShort(q.validTill) },
+    { key: "grandTotal", header: "Total", align: "right", render: (q) => <span className="font-medium">{moneyInr(q.grandTotal)}</span> },
+  ];
+
+  const table = (
+    <DataTable
+      columns={columns}
+      rows={quotations}
+      getRowKey={(q) => q.id}
+      getRowHref={(q) => `/dashboard/quotations/${q.id}`}
+      emptyText="No quotations yet."
+    />
+  );
+
+  return (
+    <div className="max-w-7xl">
+      <PageHeader
+        eyebrow="Commercial"
+        eyebrowIcon={FileText}
+        title="Quotations"
+        subtitle="Professional quotes with tax breakup and PDF export."
+        actions={
+          canCreate ? (
+            <div className="flex items-center gap-2">
+              <Link href="/dashboard/quotations/import">
+                <Button variant="outline" data-track="quotation:import"><Sparkles className="h-4 w-4 mr-1.5" /> Import</Button>
+              </Link>
+              <Link href="/dashboard/quotations/new">
+                <Button data-track="quotation:new"><Plus className="h-4 w-4 mr-1.5" /> New quotation</Button>
+              </Link>
+            </div>
+          ) : undefined
+        }
+      />
+      <ViewTabs
+        views={[
+          { id: "table", label: "Table", content: table },
+          { id: "timeline", label: "Timeline", content: <ComingSoonView label="Timeline" /> },
+        ]}
+      />
+    </div>
+  );
+}
+

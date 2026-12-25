@@ -1,0 +1,618 @@
+import type { ModuleManifest } from "@nimasu/types";
+import { withTenant } from "@nimasu/qk-db";
+import {
+  qkInvoices,
+  qkInvoiceItems,
+  qkDeliveries,
+  qkDispatches,
+  qkDeliveryNotes,
+  qkSalesOrders,
+  qkSoItems,
+  qkParties,
+} from "@nimasu/qk-db";
+import { and, eq, desc, asc, count, sql, sum, like as likeOp, inArray } from "drizzle-orm";
+
+export const qkBillingManifest: ModuleManifest = {
+  id: "qk-billing",
+  name: "Quickito: Billing & Dispatch",
+  version: "1.0.0",
+  category: "vertical",
+  dependsOn: ["qk-sales"],
+  navItems: [
+    { id: "invoices", label: "Invoices", href: "/dashboard/billing/invoices", icon: "file-text", requiredRole: "sales" },
+    { id: "deliveries", label: "Deliveries", href: "/dashboard/billing/deliveries", icon: "truck", requiredRole: "store_keeper" },
+    { id: "dispatches", label: "Dispatches", href: "/dashboard/billing/dispatches", icon: "package", requiredRole: "store_keeper" },
+  ],
+  settingsTabs: [],
+  webhookEvents: [
+    "qk.invoice.created",
+    "qk.invoice.finalised",
+    "qk.invoice.cancelled",
+    "qk.dispatch.created",
+    "qk.delivery.dispatched",
+  ],
+  dbTables: [
+    "qk_invoices",
+    "qk_invoice_items",
+    "qk_deliveries",
+    "qk_dispatches",
+    "qk_delivery_notes",
+  ],
+};
+
+// ── Shared helpers ────────────────────────────────────────────────────────────
+
+function toNumeric(v: string | number | null | undefined, fallback = "0"): string {
+  if (v === null || v === undefined || v === "") return fallback;
+  const n = Number(v);
+  return Number.isFinite(n) ? String(n) : fallback;
+}
+
+function toDate(v: string | Date | null | undefined): Date | null {
+  if (!v) return null;
+  const d = v instanceof Date ? v : new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+async function nextDocNo(
+  tx: { select: (...args: any[]) => any },
+  tenantId: string,
+  prefix: string,
+  column: any,
+  table: any,
+): Promise<string> {
+  const year = new Date().getFullYear();
+  const full = `${prefix}-${year}-`;
+  const rows = await tx
+    .select({ no: column })
+    .from(table)
+    .where(and(eq(table.tenantId, tenantId), likeOp(column, `${full}%`)))
+    .orderBy(desc(column))
+    .limit(1);
+  const last = rows[0]?.no as string | undefined;
+  const seq = last ? Number(last.split("-")[2]) : 0;
+  const next = (Number.isFinite(seq) ? seq : 0) + 1;
+  return `${full}${String(next).padStart(3, "0")}`;
+}
+
+// ── GST computation ──────────────────────────────────────────────────────────
+// CGST + SGST when both parties share the same state (intra-state).
+// IGST only when the buyer state differs from seller state (inter-state).
+// The caller passes `interState: true/false` which maps from party.stateCode vs company GSTIN state.
+
+export interface InvoiceLineInput {
+  description: string;
+  hsn?: string | null;
+  qty: string | number;
+  uom?: string | null;
+  rate: string | number;
+  taxRate?: string | number;
+  itemId?: string | null;
+  soItemId?: string | null;
+}
+
+function computeInvoiceTotals(lines: InvoiceLineInput[], interState: boolean) {
+  let subtotal = 0;
+  let cgstTotal = 0;
+  let sgstTotal = 0;
+  let igstTotal = 0;
+
+  const lineDetails = lines.map((it) => {
+    const qty = Number(it.qty) || 0;
+    const rate = Number(it.rate) || 0;
+    const taxRate = Number(it.taxRate) || 0;
+    const lineBase = round2(qty * rate);
+    const taxAmt = round2(lineBase * (taxRate / 100));
+    const cgst = interState ? 0 : round2(taxAmt / 2);
+    const sgst = interState ? 0 : round2(taxAmt / 2);
+    const igst = interState ? taxAmt : 0;
+    subtotal += lineBase;
+    cgstTotal += cgst;
+    sgstTotal += sgst;
+    igstTotal += igst;
+    return { lineBase, cgst, sgst, igst, lineTotal: round2(lineBase + taxAmt) };
+  });
+
+  const taxTotal = round2(cgstTotal + sgstTotal + igstTotal);
+  return {
+    subtotal: round2(subtotal),
+    cgstTotal: round2(cgstTotal),
+    sgstTotal: round2(sgstTotal),
+    igstTotal: round2(igstTotal),
+    taxTotal,
+    grandTotal: round2(subtotal + taxTotal),
+    lineDetails,
+  };
+}
+
+// ── Invoice queries ───────────────────────────────────────────────────────────
+
+export interface InvoiceRow {
+  id: string;
+  invoiceNo: string;
+  status: string;
+  invoiceDate: Date | string;
+  dueDate: Date | string | null;
+  grandTotal: string;
+  amountPaid: string;
+  partyName: string | null;
+  soNo: string | null;
+}
+
+export async function listInvoices(
+  tenantId: string,
+  opts?: { status?: string },
+): Promise<InvoiceRow[]> {
+  return withTenant(tenantId, async (tx) => {
+    const where = [eq(qkInvoices.tenantId, tenantId)];
+    if (opts?.status) where.push(eq(qkInvoices.status, opts.status as any));
+    return tx
+      .select({
+        id: qkInvoices.id,
+        invoiceNo: qkInvoices.invoiceNo,
+        status: qkInvoices.status,
+        invoiceDate: qkInvoices.invoiceDate,
+        dueDate: qkInvoices.dueDate,
+        grandTotal: qkInvoices.grandTotal,
+        amountPaid: qkInvoices.amountPaid,
+        partyName: qkParties.name,
+        soNo: qkSalesOrders.soNo,
+      })
+      .from(qkInvoices)
+      .leftJoin(qkParties, eq(qkParties.id, qkInvoices.partyId))
+      .leftJoin(qkSalesOrders, eq(qkSalesOrders.id, qkInvoices.soId))
+      .where(and(...where))
+      .orderBy(desc(qkInvoices.createdAt));
+  });
+}
+
+export async function getInvoice(tenantId: string, id: string) {
+  return withTenant(tenantId, async (tx) => {
+    const invoice = await tx.query.qkInvoices.findFirst({
+      where: and(eq(qkInvoices.tenantId, tenantId), eq(qkInvoices.id, id)),
+    });
+    if (!invoice) return null;
+    const [items, party, so] = await Promise.all([
+      tx.query.qkInvoiceItems.findMany({
+        where: eq(qkInvoiceItems.invoiceId, id),
+        orderBy: asc(qkInvoiceItems.position),
+      }),
+      invoice.partyId
+        ? tx.query.qkParties.findFirst({ where: eq(qkParties.id, invoice.partyId) })
+        : Promise.resolve(null),
+      invoice.soId
+        ? tx.query.qkSalesOrders.findFirst({ where: eq(qkSalesOrders.id, invoice.soId) })
+        : Promise.resolve(null),
+    ]);
+    return { invoice, items, party: party ?? null, so: so ?? null };
+  });
+}
+
+// SOs eligible to invoice: confirmed/ready/dispatched (not already fully invoiced).
+export interface BillableSoRow {
+  id: string;
+  soNo: string;
+  partyId: string | null;
+  partyName: string | null;
+  grandTotal: string;
+  invoicedTotal: string;
+}
+
+export async function listBillableSalesOrders(tenantId: string): Promise<BillableSoRow[]> {
+  return withTenant(tenantId, async (tx) => {
+    const rows = await tx
+      .select({
+        id: qkSalesOrders.id,
+        soNo: qkSalesOrders.soNo,
+        partyId: qkSalesOrders.partyId,
+        partyName: qkParties.name,
+        grandTotal: qkSalesOrders.grandTotal,
+        invoicedTotal: sql<string>`coalesce((
+          select sum(grand_total)
+          from ${qkInvoices}
+          where ${qkInvoices.soId} = ${qkSalesOrders.id}
+            and ${qkInvoices.status} != 'cancelled'
+        ), 0)`,
+      })
+      .from(qkSalesOrders)
+      .leftJoin(qkParties, eq(qkParties.id, qkSalesOrders.partyId))
+      .where(and(
+        eq(qkSalesOrders.tenantId, tenantId),
+        sql`${qkSalesOrders.status} in ('confirmed','in_production','ready','dispatched')`,
+      ))
+      .orderBy(desc(qkSalesOrders.createdAt));
+    return rows.map((r: any) => ({
+      id: r.id,
+      soNo: r.soNo,
+      partyId: r.partyId ?? null,
+      partyName: r.partyName ?? null,
+      grandTotal: r.grandTotal,
+      invoicedTotal: String(r.invoicedTotal),
+    }));
+  });
+}
+
+// ── Invoice mutations ─────────────────────────────────────────────────────────
+
+export interface CreateInvoiceInput {
+  soId?: string | null;
+  partyId?: string | null;
+  dueDate?: string | Date | null;
+  interState?: boolean;
+  terms?: string | null;
+  notes?: string | null;
+  items: InvoiceLineInput[];
+}
+
+export async function createInvoice(
+  tenantId: string,
+  createdBy: string,
+  input: CreateInvoiceInput,
+) {
+  const lines = (input.items ?? []).filter((it) => it.description?.trim());
+  if (lines.length === 0) throw new Error("At least one line item is required");
+  return withTenant(tenantId, async (tx) => {
+    const invoiceNo = await nextDocNo(tx, tenantId, "INV", qkInvoices.invoiceNo, qkInvoices);
+    const interState = input.interState ?? false;
+    const totals = computeInvoiceTotals(lines, interState);
+
+    const [invoice] = await tx
+      .insert(qkInvoices)
+      .values({
+        tenantId,
+        invoiceNo,
+        soId: input.soId ?? null,
+        partyId: input.partyId ?? null,
+        dueDate: toDate(input.dueDate),
+        subtotal: String(totals.subtotal),
+        taxTotal: String(totals.taxTotal),
+        cgstTotal: String(totals.cgstTotal),
+        sgstTotal: String(totals.sgstTotal),
+        igstTotal: String(totals.igstTotal),
+        grandTotal: String(totals.grandTotal),
+        terms: input.terms ?? null,
+        notes: input.notes ?? null,
+        createdBy,
+      })
+      .returning();
+    if (!invoice) throw new Error("Failed to create invoice");
+
+    await tx.insert(qkInvoiceItems).values(
+      lines.map((it, i) => {
+        const d = totals.lineDetails[i]!;
+        return {
+          tenantId,
+          invoiceId: invoice.id,
+          soItemId: it.soItemId ?? null,
+          description: it.description.trim(),
+          hsn: it.hsn ?? null,
+          qty: toNumeric(it.qty, "1"),
+          uom: it.uom ?? null,
+          rate: toNumeric(it.rate, "0"),
+          taxRate: toNumeric(it.taxRate, "0"),
+          cgst: String(d.cgst),
+          sgst: String(d.sgst),
+          igst: String(d.igst),
+          lineTotal: String(d.lineTotal),
+          position: i,
+        };
+      }),
+    );
+
+    return invoice;
+  });
+}
+
+// Pre-fill invoice form from a sales order.
+export async function prefillInvoiceFromSo(tenantId: string, soId: string) {
+  return withTenant(tenantId, async (tx) => {
+    const so = await tx.query.qkSalesOrders.findFirst({
+      where: and(eq(qkSalesOrders.tenantId, tenantId), eq(qkSalesOrders.id, soId)),
+    });
+    if (!so) throw new Error("Sales order not found");
+    const items = await tx.query.qkSoItems.findMany({
+      where: eq(qkSoItems.soId, soId),
+      orderBy: asc(qkSoItems.position),
+    });
+    return { so, items };
+  });
+}
+
+export type QkInvoiceStatus = "draft" | "finalised" | "cancelled";
+
+const INVOICE_TRANSITIONS: Record<string, QkInvoiceStatus[]> = {
+  draft: ["finalised", "cancelled"],
+  finalised: ["cancelled"],
+  cancelled: [],
+};
+
+export async function updateInvoiceStatus(
+  tenantId: string,
+  id: string,
+  status: QkInvoiceStatus,
+  cancelReason?: string | null,
+) {
+  return withTenant(tenantId, async (tx) => {
+    const current = await tx.query.qkInvoices.findFirst({
+      where: and(eq(qkInvoices.tenantId, tenantId), eq(qkInvoices.id, id)),
+    });
+    if (!current) throw new Error("Invoice not found");
+    const allowed = INVOICE_TRANSITIONS[current.status] ?? [];
+    if (!allowed.includes(status)) {
+      throw new Error(`Cannot transition invoice from ${current.status} to ${status}`);
+    }
+    const set: Record<string, unknown> = { status, updatedAt: new Date() };
+    if (status === "cancelled") {
+      set.cancelledAt = new Date();
+      set.cancelReason = cancelReason ?? null;
+    }
+    const [updated] = await tx
+      .update(qkInvoices)
+      .set(set)
+      .where(and(eq(qkInvoices.tenantId, tenantId), eq(qkInvoices.id, id)))
+      .returning();
+    if (!updated) throw new Error("Invoice not found");
+    return updated;
+  });
+}
+
+// ── Delivery queries & mutations ──────────────────────────────────────────────
+
+export interface DeliveryRow {
+  id: string;
+  deliveryNo: string;
+  status: string;
+  deliveryDate: Date | string;
+  partyName: string | null;
+  soNo: string | null;
+  invoiceNo: string | null;
+}
+
+export async function listDeliveries(tenantId: string): Promise<DeliveryRow[]> {
+  return withTenant(tenantId, async (tx) => {
+    return tx
+      .select({
+        id: qkDeliveries.id,
+        deliveryNo: qkDeliveries.deliveryNo,
+        status: qkDeliveries.status,
+        deliveryDate: qkDeliveries.deliveryDate,
+        partyName: qkParties.name,
+        soNo: qkSalesOrders.soNo,
+        invoiceNo: qkInvoices.invoiceNo,
+      })
+      .from(qkDeliveries)
+      .leftJoin(qkParties, eq(qkParties.id, qkDeliveries.partyId))
+      .leftJoin(qkSalesOrders, eq(qkSalesOrders.id, qkDeliveries.soId))
+      .leftJoin(qkInvoices, eq(qkInvoices.id, qkDeliveries.invoiceId))
+      .where(eq(qkDeliveries.tenantId, tenantId))
+      .orderBy(desc(qkDeliveries.createdAt));
+  });
+}
+
+export interface CreateDeliveryInput {
+  soId?: string | null;
+  invoiceId?: string | null;
+  partyId?: string | null;
+  deliveryDate?: string | Date | null;
+  expectedDeliveryAt?: string | Date | null;
+  deliveryAddress?: string | null;
+  notes?: string | null;
+}
+
+export async function createDelivery(
+  tenantId: string,
+  createdBy: string,
+  input: CreateDeliveryInput,
+) {
+  return withTenant(tenantId, async (tx) => {
+    const deliveryNo = await nextDocNo(tx, tenantId, "DEL", qkDeliveries.deliveryNo, qkDeliveries);
+    const [delivery] = await tx
+      .insert(qkDeliveries)
+      .values({
+        tenantId,
+        deliveryNo,
+        soId: input.soId ?? null,
+        invoiceId: input.invoiceId ?? null,
+        partyId: input.partyId ?? null,
+        deliveryDate: toDate(input.deliveryDate) ?? new Date(),
+        expectedDeliveryAt: toDate(input.expectedDeliveryAt),
+        deliveryAddress: input.deliveryAddress ?? null,
+        notes: input.notes ?? null,
+        createdBy,
+      })
+      .returning();
+    if (!delivery) throw new Error("Failed to create delivery");
+    return delivery;
+  });
+}
+
+export type QkDeliveryStatus = "pending" | "dispatched" | "delivered" | "cancelled";
+
+export async function updateDeliveryStatus(
+  tenantId: string,
+  id: string,
+  status: QkDeliveryStatus,
+) {
+  return withTenant(tenantId, async (tx) => {
+    const [updated] = await tx
+      .update(qkDeliveries)
+      .set({ status, updatedAt: new Date() })
+      .where(and(eq(qkDeliveries.tenantId, tenantId), eq(qkDeliveries.id, id)))
+      .returning();
+    if (!updated) throw new Error("Delivery not found");
+    return updated;
+  });
+}
+
+// ── Dispatch queries & mutations ──────────────────────────────────────────────
+
+export interface DispatchRow {
+  id: string;
+  dispatchNo: string;
+  vehicleNo: string | null;
+  lrNo: string | null;
+  transporterName: string | null;
+  dispatchedAt: Date | string;
+  estimatedArrivalAt: Date | string | null;
+  actualArrivalAt: Date | string | null;
+  deliveryNo: string | null;
+}
+
+export async function listDispatches(tenantId: string): Promise<DispatchRow[]> {
+  return withTenant(tenantId, async (tx) => {
+    return tx
+      .select({
+        id: qkDispatches.id,
+        dispatchNo: qkDispatches.dispatchNo,
+        vehicleNo: qkDispatches.vehicleNo,
+        lrNo: qkDispatches.lrNo,
+        transporterName: qkDispatches.transporterName,
+        dispatchedAt: qkDispatches.dispatchedAt,
+        estimatedArrivalAt: qkDispatches.estimatedArrivalAt,
+        actualArrivalAt: qkDispatches.actualArrivalAt,
+        deliveryNo: qkDeliveries.deliveryNo,
+      })
+      .from(qkDispatches)
+      .leftJoin(qkDeliveries, eq(qkDeliveries.id, qkDispatches.deliveryId))
+      .where(eq(qkDispatches.tenantId, tenantId))
+      .orderBy(desc(qkDispatches.dispatchedAt));
+  });
+}
+
+export interface CreateDispatchInput {
+  deliveryId?: string | null;
+  vehicleNo?: string | null;
+  lrNo?: string | null;
+  transporterName?: string | null;
+  dispatchedAt?: string | Date | null;
+  estimatedArrivalAt?: string | Date | null;
+  notes?: string | null;
+}
+
+export async function createDispatch(
+  tenantId: string,
+  createdBy: string,
+  input: CreateDispatchInput,
+) {
+  return withTenant(tenantId, async (tx) => {
+    const dispatchNo = await nextDocNo(tx, tenantId, "DSP", qkDispatches.dispatchNo, qkDispatches);
+    const [dispatch] = await tx
+      .insert(qkDispatches)
+      .values({
+        tenantId,
+        dispatchNo,
+        deliveryId: input.deliveryId ?? null,
+        vehicleNo: input.vehicleNo ?? null,
+        lrNo: input.lrNo ?? null,
+        transporterName: input.transporterName ?? null,
+        dispatchedAt: toDate(input.dispatchedAt) ?? new Date(),
+        estimatedArrivalAt: toDate(input.estimatedArrivalAt),
+        notes: input.notes ?? null,
+        createdBy,
+      })
+      .returning();
+    if (!dispatch) throw new Error("Failed to create dispatch");
+
+    // Advance linked delivery to dispatched.
+    if (input.deliveryId) {
+      await tx
+        .update(qkDeliveries)
+        .set({ status: "dispatched", updatedAt: new Date() })
+        .where(and(eq(qkDeliveries.tenantId, tenantId), eq(qkDeliveries.id, input.deliveryId)));
+    }
+
+    return dispatch;
+  });
+}
+
+// ── Delivery notes ────────────────────────────────────────────────────────────
+
+export async function createDeliveryNote(
+  tenantId: string,
+  createdBy: string,
+  opts: { dispatchId?: string | null; deliveryId?: string | null; invoiceId?: string | null; notes?: string | null },
+) {
+  return withTenant(tenantId, async (tx) => {
+    const dnNo = await nextDocNo(tx, tenantId, "DN", qkDeliveryNotes.dnNo, qkDeliveryNotes);
+    const [dn] = await tx
+      .insert(qkDeliveryNotes)
+      .values({
+        tenantId,
+        dnNo,
+        dispatchId: opts.dispatchId ?? null,
+        deliveryId: opts.deliveryId ?? null,
+        invoiceId: opts.invoiceId ?? null,
+        notes: opts.notes ?? null,
+        createdBy,
+      })
+      .returning();
+    if (!dn) throw new Error("Failed to create delivery note");
+    return dn;
+  });
+}
+
+// ── Embedded analytics ────────────────────────────────────────────────────────
+
+export interface QkBillingMetrics {
+  invoicedValue: number;
+  outstandingValue: number;
+  draftCount: number;
+  finalisedCount: number;
+  dispatchCount: number;
+  topBilledCustomers: { name: string; value: number }[];
+}
+
+export async function getBillingMetrics(tenantId: string): Promise<QkBillingMetrics> {
+  return withTenant(tenantId, async (tx) => {
+    const [invoiceRows, dispatchCount] = await Promise.all([
+      tx
+        .select({
+          status: qkInvoices.status,
+          grandTotal: qkInvoices.grandTotal,
+          amountPaid: qkInvoices.amountPaid,
+          partyName: qkParties.name,
+        })
+        .from(qkInvoices)
+        .leftJoin(qkParties, eq(qkParties.id, qkInvoices.partyId))
+        .where(eq(qkInvoices.tenantId, tenantId)),
+      tx.select({ value: count() }).from(qkDispatches).where(eq(qkDispatches.tenantId, tenantId)),
+    ]);
+
+    let invoicedValue = 0;
+    let outstandingValue = 0;
+    let draftCount = 0;
+    let finalisedCount = 0;
+    const customerValue = new Map<string, number>();
+
+    for (const r of invoiceRows as any[]) {
+      if (r.status === "cancelled") continue;
+      const v = Number(r.grandTotal) || 0;
+      const paid = Number(r.amountPaid) || 0;
+      if (r.status === "draft") draftCount += 1;
+      if (r.status === "finalised") {
+        finalisedCount += 1;
+        invoicedValue += v;
+        outstandingValue += Math.max(0, v - paid);
+      }
+      const name = r.partyName ?? "—";
+      customerValue.set(name, (customerValue.get(name) ?? 0) + v);
+    }
+
+    const topBilledCustomers = Array.from(customerValue.entries())
+      .map(([name, value]) => ({ name, value: round2(value) }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 5);
+
+    return {
+      invoicedValue: round2(invoicedValue),
+      outstandingValue: round2(outstandingValue),
+      draftCount,
+      finalisedCount,
+      dispatchCount: dispatchCount[0]?.value ?? 0,
+      topBilledCustomers,
+    };
+  });
+}
+

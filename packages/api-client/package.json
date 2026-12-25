@@ -1,0 +1,39 @@
+{
+  "name": "@nimasu/qk-api-client",
+  "version": "0.0.1",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@nimasu/types": "workspace:*",
+    "@tanstack/react-query": "^5.51.1",
+    "ky": "^1.5.0"
+  },
+  "devDependencies": {
+    "@nimasu/tsconfig": "workspace:*",
+    "@nimasu/tsup-config": "workspace:*",
+    "@types/react": "^18.3.3",
+    "react": "^18.3.1",
+    "tsup": "^8.5.1",
+    "typescript": "^5.4.5"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1"
+  },
+  "type": "module",
+  "files": [
+    "dist"
+  ]
+}
+

@@ -1,0 +1,26 @@
+{
+  "folders": [
+    { "name": "quickito (this vertical)", "path": "." },
+    { "name": "platform", "path": "../platform" }
+  ],
+  "settings": {
+    "typescript.enablePromptUseWorkspaceTsdk": true,
+    "search.exclude": {
+      "**/node_modules": true,
+      "**/.next": true,
+      "**/dist": true,
+      "**/.turbo": true
+    }
+  },
+  "extensions": {
+    "recommendations": [
+      "dbaeumer.vscode-eslint",
+      "esbenp.prettier-vscode",
+      "bradlc.vscode-tailwindcss",
+      "Drizzle.drizzle-vscode",
+      "eamodio.gitlens",
+      "mikestead.dotenv"
+    ]
+  }
+}
+

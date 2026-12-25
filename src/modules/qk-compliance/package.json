@@ -1,0 +1,23 @@
+{
+  "name": "@nimasu/qk-compliance",
+  "version": "0.0.1",
+  "private": true,
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./manifest": "./src/manifest.ts"
+  },
+  "dependencies": {
+    "@nimasu/config": "workspace:*",
+    "@nimasu/qk-db": "workspace:*",
+    "@nimasu/qk-shared": "workspace:*",
+    "@nimasu/types": "workspace:*",
+    "drizzle-orm": "^0.36.4"
+  },
+  "devDependencies": {
+    "@nimasu/tsconfig": "workspace:*",
+    "@types/node": "^20.14.10",
+    "typescript": "^5.4.5"
+  }
+}
+

@@ -1,0 +1,9 @@
+packages:
+  - "apps/web"
+  - "apps/mobile"
+  - "packages/*"
+  - "src"
+  - "src/modules/*"
+  - "src/db"
+  - "tooling/*"
+

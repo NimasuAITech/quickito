@@ -1,0 +1,54 @@
+{
+  "name": "quickito",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Quickito (Manufacturing) vertical — owns its apps/web; consumes @nimasu/* platform packages from ../platform.",
+  "scripts": {
+    "build:shared": "pnpm -C ../platform build:shared && pnpm --filter @nimasu/qk-api-client build",
+    "dev": "VERTICAL_SCHEMA=quickito pnpm --filter @nimasu/web dev",
+    "dev:mobile": "pnpm --filter @nimasu/qk-mobile start",
+    "build": "VERTICAL_SCHEMA=quickito pnpm --filter @nimasu/web build",
+    "start": "VERTICAL_SCHEMA=quickito pnpm --filter @nimasu/web start",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm --filter @nimasu/web lint",
+    "migrate": "SKIP_ENV_VALIDATION=true DATABASE_URL=postgresql://nimasu:nimasu@localhost:5432/nimasu DATABASE_DIRECT_URL=postgresql://nimasu:nimasu@localhost:5432/nimasu VERTICAL_SCHEMA=quickito pnpm --filter=@nimasu/qk-db migrate",
+    "db:generate": "VERTICAL_SCHEMA=quickito pnpm --filter=@nimasu/qk-db generate",
+    "db:seed": "SKIP_ENV_VALIDATION=true DATABASE_URL=postgresql://nimasu:nimasu@localhost:5432/nimasu DATABASE_DIRECT_URL=postgresql://nimasu:nimasu@localhost:5432/nimasu VERTICAL_SCHEMA=quickito pnpm --filter=@nimasu/qk-db seed",
+    "db:studio": "SKIP_ENV_VALIDATION=true DATABASE_URL=postgresql://nimasu:nimasu@localhost:5432/nimasu DATABASE_DIRECT_URL=postgresql://nimasu:nimasu@localhost:5432/nimasu VERTICAL_SCHEMA=quickito pnpm --filter=@nimasu/qk-db studio"
+  },
+  "devDependencies": {
+    "tsup": "^8.5.1",
+    "typescript": "^5.4.5"
+  },
+  "pnpm": {
+    "overrides": {
+      "react": "18.3.1",
+      "react-dom": "18.3.1",
+      "@types/react": "18.3.3",
+      "@types/react-dom": "18.3.0",
+      "@nimasu/types": "file:../platform/packages/types",
+      "@nimasu/config": "file:../platform/packages/config",
+      "@nimasu/auth": "file:../platform/packages/auth",
+      "@nimasu/ui": "file:../platform/packages/ui",
+      "@nimasu/db-core": "file:../platform/packages/db-core",
+      "@nimasu/platform-ai-gateway": "file:../platform/platform/ai-gateway",
+      "@nimasu/platform-audit": "file:../platform/platform/audit",
+      "@nimasu/platform-metering": "file:../platform/platform/metering",
+      "@nimasu/platform-branding": "file:../platform/platform/branding",
+      "@nimasu/platform-landing-page": "file:../platform/platform/landing-page",
+      "@nimasu/platform-feature-flags": "file:../platform/platform/feature-flags",
+      "@nimasu/platform-file-service": "file:../platform/platform/file-service",
+      "@nimasu/platform-notifications": "file:../platform/platform/notifications",
+      "@nimasu/platform-payments": "file:../platform/platform/payments",
+      "@nimasu/core-rbac": "file:../platform/platform/_core/rbac",
+      "@nimasu/core-registry": "file:../platform/platform/_core/registry",
+      "@nimasu/core-tenant": "file:../platform/platform/_core/tenant"
+    }
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "packageManager": "pnpm@9.1.4"
+}
+

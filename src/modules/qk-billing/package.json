@@ -1,0 +1,30 @@
+{
+  "name": "@nimasu/qk-billing",
+  "version": "0.0.1",
+  "private": true,
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ui": "./src/ui/index.ts"
+  },
+  "dependencies": {
+    "@nimasu/config": "workspace:*",
+    "@nimasu/qk-db": "workspace:*",
+    "@nimasu/qk-shared": "workspace:*",
+    "@nimasu/types": "workspace:*",
+    "@nimasu/ui": "workspace:*",
+    "drizzle-orm": "^0.36.4",
+    "lucide-react": "^0.427.0"
+  },
+  "peerDependencies": {
+    "next": ">=14.0.0",
+    "react": ">=18.0.0"
+  },
+  "devDependencies": {
+    "@nimasu/tsconfig": "workspace:*",
+    "@types/node": "^20.14.10",
+    "@types/react": "^18.3.3",
+    "typescript": "^5.4.5"
+  }
+}
+
