@@ -8,10 +8,14 @@
   },
   "dependencies": {
     "@nimasu/config": "workspace:*",
+    "@nimasu/qk-billing": "workspace:*",
+    "@nimasu/qk-bom": "workspace:*",
+    "@nimasu/qk-compliance": "workspace:*",
     "@nimasu/qk-db": "workspace:*",
     "@nimasu/qk-enquiry": "workspace:*",
-    "@nimasu/qk-billing": "workspace:*",
-    "@nimasu/qk-compliance": "workspace:*",
+    "@nimasu/qk-inventory": "workspace:*",
+    "@nimasu/qk-purchase": "workspace:*",
+    "@nimasu/qk-sales": "workspace:*",
     "@nimasu/qk-shared": "workspace:*",
     "@nimasu/types": "workspace:*"
   },
