@@ -42,7 +42,7 @@ export const PATCH = withApiGuard(async (req: NextRequest, { params }: { params:
 
   // Prevent removing the last owner
   if (target.role === "owner" && newRole !== "owner") {
-    const [{ value: ownerCount }] = await db
+    const [{ value: ownerCount } = { value: 0 }] = await db
       .select({ value: count() })
       .from(memberships)
       .where(and(eq(memberships.tenantId, tenant.id), eq(memberships.role, "owner")));

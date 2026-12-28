@@ -89,7 +89,7 @@ export const POST = withApiGuard(async (req: NextRequest) => {
     action: "member:invited",
     moduleId: "platform",
     resourceType: "membership",
-    resourceId: newMembership?.id,
+    resourceId: newMembership?.id ?? "",
     metadata: { email, role, isNewUser },
   });
 

@@ -1,0 +1,6 @@
+{
+  "framework": "nextjs",
+  "installCommand": "bash ../../scripts/vercel-install.sh",
+  "buildCommand": "cd ../.. && pnpm build",
+  "regions": ["sin1"]
+}

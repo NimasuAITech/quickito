@@ -41,9 +41,16 @@ export async function middleware(req: NextRequest) {
   // resolves to the server's bind address (localhost) regardless of the Host header.
   const hostHeader = (req.headers.get("host") ?? hostname).split(":")[0]!;
 
+  // Never trust tenant headers sent by the browser.
+  const requestHeaders = new Headers(req.headers);
+  for (const h of ["id", "slug", "slug-pending", "name", "status", "modules"]) {
+    requestHeaders.delete(`x-tenant-${h}`);
+  }
+  const next = () => NextResponse.next({ request: { headers: requestHeaders } });
+
   // Skip middleware for public paths
   if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) {
-    return NextResponse.next();
+    return next();
   }
 
   // ── Resolve tenant ──────────────────────────────────────────────────────────
@@ -56,13 +63,13 @@ export async function middleware(req: NextRequest) {
     try {
       const cached = await redis.get<CachedTenant>(`tenant:domain:${tenantDomain}`);
       if (cached) {
-        return buildResponse(req, cached, pathname);
+        return buildResponse(req, requestHeaders, cached, pathname);
       }
     } catch {
       // Redis unavailable — fall through
     }
     // Fall through to DB resolution — handled by server component or API route
-    return NextResponse.next();
+    return next();
   }
 
   // Extract subdomain from hostname.
@@ -79,7 +86,8 @@ export async function middleware(req: NextRequest) {
     tenantSlug =
       req.nextUrl.searchParams.get("tenant") ??
       req.headers.get("x-tenant-slug") ??
-      null;
+      // Single-company demo on a host without subdomains (e.g. *.vercel.app).
+      (process.env["DEFAULT_TENANT"] || null);
   } else if (hostHeader.endsWith(`.${platformBaseDomain}`)) {
     tenantSlug = hostHeader.slice(0, -(platformBaseDomain.length + 1));
   }
@@ -89,9 +97,9 @@ export async function middleware(req: NextRequest) {
     // The marketing page lives at /_marketing to avoid conflicting with the
     // tenant landing page at /. Rewrite transparently so the URL stays clean.
     if (pathname === "/") {
-      return NextResponse.rewrite(new URL("/home", req.url));
+      return NextResponse.rewrite(new URL("/home", req.url), { request: { headers: requestHeaders } });
     }
-    return NextResponse.next();
+    return next();
   }
 
   // ── Look up tenant in cache ─────────────────────────────────────────────────
@@ -103,17 +111,17 @@ export async function middleware(req: NextRequest) {
     // Redis unavailable — fall through to server-side resolution
   }
   if (cached) {
-    return buildResponse(req, cached, pathname);
+    return buildResponse(req, requestHeaders, cached, pathname);
   }
 
   // Cache miss — pass tenant slug as header for server components to resolve
-  const response = NextResponse.next();
-  response.headers.set("x-tenant-slug-pending", tenantSlug);
-  return response;
+  requestHeaders.set("x-tenant-slug-pending", tenantSlug);
+  return next();
 }
 
 function buildResponse(
   req: NextRequest,
+  requestHeaders: Headers,
   tenant: CachedTenant,
   pathname: string
 ): NextResponse {
@@ -125,13 +133,12 @@ function buildResponse(
     return NextResponse.redirect(new URL("/suspended", req.url));
   }
 
-  const response = NextResponse.next();
-  response.headers.set("x-tenant-id", tenant.id);
-  response.headers.set("x-tenant-slug", tenant.slug);
-  response.headers.set("x-tenant-name", tenant.name);
-  response.headers.set("x-tenant-status", tenant.status);
-  response.headers.set("x-tenant-modules", tenant.activeModules.join(","));
-  return response;
+  requestHeaders.set("x-tenant-id", tenant.id);
+  requestHeaders.set("x-tenant-slug", tenant.slug);
+  requestHeaders.set("x-tenant-name", encodeURIComponent(tenant.name) === tenant.name ? tenant.name : tenant.slug);
+  requestHeaders.set("x-tenant-status", tenant.status);
+  requestHeaders.set("x-tenant-modules", tenant.activeModules.join(","));
+  return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
 export const config = {
