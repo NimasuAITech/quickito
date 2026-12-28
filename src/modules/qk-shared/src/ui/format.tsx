@@ -5,16 +5,16 @@ import { cn } from "@nimasu/ui";
 export type StatusTone = "success" | "info" | "warning" | "danger" | "neutral";
 
 const TONE_CLASS: Record<StatusTone, string> = {
-  success: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
-  info: "bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400",
-  warning: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
-  danger: "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400",
-  neutral: "bg-muted text-muted-foreground",
+  success: "bg-[#eaf6f0] text-[#21744f] border-[#21744f]/15 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/20",
+  info: "bg-[#edf4ff] text-[#2b62ad] border-[#2b62ad]/15 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/20",
+  warning: "bg-[#fff4df] text-[#98600f] border-[#98600f]/15 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/20",
+  danger: "bg-[#fceeee] text-[#ad4242] border-[#ad4242]/15 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-400/20",
+  neutral: "bg-[#edf0ef] text-[#64706a] border-[#64706a]/15 dark:bg-muted dark:text-muted-foreground dark:border-border",
 };
 
 /**
- * Status pill. Pass a tone map (status → tone) once per module to dedupe the
- * per-module STATUS_STYLES objects. Label defaults to the humanized status.
+ * Status pill with glowing dot matching the Quickito industrial-futurist design.
+ * Pass a tone map (status → tone) once per module. Label defaults to the humanized status.
  */
 export function StatusBadge({
   status,
@@ -29,10 +29,11 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium capitalize",
+        "inline-flex w-fit items-center gap-1.5 rounded-full border px-2 py-[3px] text-[10px] font-semibold capitalize backdrop-blur-[5px]",
         TONE_CLASS[tone]
       )}
     >
+      <span className="qk-status-dot h-[5px] w-[5px] rounded-full bg-current shrink-0" />
       {label ?? status.replace(/_/g, " ")}
     </span>
   );

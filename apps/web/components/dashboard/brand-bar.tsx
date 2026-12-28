@@ -8,6 +8,7 @@ import {
   Search,
   HelpCircle,
   Bell,
+  ChevronRight,
   ChevronDown,
   UserCircle,
   LogOut,
@@ -22,12 +23,14 @@ interface BrandBarProps {
   navItems: NavItem[];
   userName: string;
   userEmail: string;
+  tenantName?: string;
 }
 
 export function BrandBar({
   navItems,
   userName,
   userEmail,
+  tenantName,
 }: BrandBarProps) {
   const router = useRouter();
   const { setOpen: setMobileNavOpen } = useMobileNav();
@@ -57,71 +60,86 @@ export function BrandBar({
     : "?";
 
   return (
-    <header className="h-16 border-b border-border/50 bg-card/80 backdrop-blur-sm flex items-center px-3 md:px-5 gap-3 shrink-0">
-      {/* Mobile hamburger */}
-      <button
-        onClick={() => setMobileNavOpen(true)}
-        aria-label="Open menu"
-        className="md:hidden w-10 h-10 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-accent transition-colors shrink-0"
-      >
-        <Menu className="h-5 w-5" />
-      </button>
+    <header className="qk-topbar h-16 flex items-center justify-between px-3 md:px-[18px] gap-3 shrink-0 relative z-20">
+      {/* Left: mobile menu + brand lockup */}
+      <div className="flex items-center gap-2.5 shrink-0 md:w-[320px]">
+        <button
+          onClick={() => setMobileNavOpen(true)}
+          aria-label="Open menu"
+          className="md:hidden w-[34px] h-[34px] rounded-[7px] flex items-center justify-center text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors shrink-0"
+        >
+          <Menu className="h-[18px] w-[18px]" />
+        </button>
 
-      {/* Brand lockup */}
-      <Link href="/dashboard" className="flex items-center gap-2.5 shrink-0">
-        <div className="w-8 h-8 bg-brand-gradient rounded-lg flex items-center justify-center text-white font-bold text-sm shadow-sm">
-          Q
-        </div>
-        <span className="font-semibold text-foreground hidden sm:block">Quickito</span>
-        <span className="hidden lg:inline text-[10px] font-semibold uppercase tracking-wider text-primary bg-primary/10 rounded px-1.5 py-0.5">
-          Manufacturing
-        </span>
-      </Link>
+        <Link href="/dashboard" className="flex items-center gap-2.5 shrink-0 group">
+          <div className="qk-brand-mark w-[30px] h-[30px] flex items-center justify-center text-white font-bold text-sm tracking-[-0.04em]">
+            Q
+          </div>
+          <div className="hidden sm:flex items-center gap-2">
+            <span className="text-[15px] font-extrabold tracking-[-0.03em] text-foreground">
+              Quickito
+            </span>
+            <span className="hidden lg:inline-flex text-[10px] font-bold uppercase tracking-[0.05em] text-[#08775b] dark:text-emerald-300 bg-gradient-to-r from-[#e0f8ef] to-[#ecf8ff] dark:from-emerald-500/20 dark:to-sky-500/15 border border-[#08775b]/15 dark:border-emerald-400/20 rounded px-1.5 py-[3px] leading-none">
+              Manufacturing
+            </span>
+            <ChevronRight className="hidden lg:block h-3.5 w-3.5 text-muted-foreground/70 group-hover:translate-x-0.5 transition-transform" />
+          </div>
+        </Link>
+      </div>
 
-      {/* ⌘K search — grows to fill on desktop, icon-only on mobile */}
+      {/* Center: ⌘K global search */}
       <button
         type="button"
         onClick={() => setCmdOpen(true)}
         aria-label="Search"
-        className="ml-auto md:ml-6 flex items-center gap-2 rounded-xl border border-border/60 bg-muted/40 hover:bg-muted transition-colors h-10 px-3 text-sm text-muted-foreground md:flex-1 md:max-w-md"
+        className="ml-auto md:ml-0 flex items-center gap-2.5 rounded-[10px] border border-[#1d483a]/[0.13] dark:border-border bg-white/75 dark:bg-card/70 hover:border-[#08775b]/35 hover:shadow-[0_6px_20px_rgba(26,55,46,0.08)] hover:-translate-y-px shadow-[inset_0_1px_rgba(255,255,255,0.8),0_4px_15px_rgba(26,55,46,0.04)] transition-all duration-200 h-[38px] px-3 text-[13px] text-[#7a8681] dark:text-muted-foreground md:flex-1 md:max-w-[410px]"
       >
-        <Search className="h-4 w-4 shrink-0" />
+        <Search className="h-4 w-4 shrink-0 text-[#8a948f]" />
         <span className="hidden md:inline flex-1 text-left truncate">
           Search orders, parts, customers…
         </span>
-        <kbd className="hidden md:inline-flex items-center gap-0.5 rounded border border-border bg-background px-1.5 text-[11px] font-medium text-muted-foreground">
-          ⌘K
+        <kbd className="font-kbd hidden md:inline-flex items-center gap-0.5 rounded-[5px] border border-[#dfe4e1] border-b-[#cbd2ce] dark:border-border bg-white dark:bg-background px-1.5 py-0.5 text-[10px] font-medium text-[#68736e] dark:text-muted-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+          ⌘ K
         </kbd>
       </button>
 
       {/* Right controls */}
-      <div className="flex items-center gap-1.5 md:gap-2 md:ml-auto shrink-0">
+      <div className="flex items-center justify-end gap-1 md:gap-1.5 md:w-[320px] shrink-0">
+        {tenantName && (
+          <div className="hidden lg:flex items-center gap-2 rounded-full border border-[#165642]/10 dark:border-emerald-400/20 bg-[#ecf6f2]/80 dark:bg-emerald-500/10 px-3 py-1.5 mr-1 text-[12px] font-semibold text-[#3e4944] dark:text-emerald-100">
+            <span className="qk-site-dot h-[7px] w-[7px] rounded-full shrink-0" />
+            <span className="truncate max-w-[9rem]">{tenantName}</span>
+            <ChevronRight className="h-3 w-3 text-muted-foreground/70 shrink-0" />
+          </div>
+        )}
+
         <ThemeToggle />
 
         <button
           type="button"
           aria-label="Help"
-          className="w-9 h-9 rounded-lg hidden sm:flex items-center justify-center text-muted-foreground hover:bg-accent transition-colors"
+          className="w-[34px] h-[34px] rounded-[7px] hidden sm:grid place-items-center text-[#59645f] dark:text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors"
         >
-          <HelpCircle className="h-4 w-4" />
+          <HelpCircle className="h-[18px] w-[18px]" />
         </button>
 
         <button
           type="button"
           disabled
           aria-label="Notifications (coming soon)"
-          className="w-9 h-9 rounded-lg hidden sm:flex items-center justify-center text-muted-foreground/50"
+          className="relative w-[34px] h-[34px] rounded-[7px] hidden sm:grid place-items-center text-[#59645f]/70 dark:text-muted-foreground/60"
         >
-          <Bell className="h-4 w-4" />
+          <Bell className="h-[18px] w-[18px]" />
+          <span className="absolute w-1.5 h-1.5 rounded-full bg-[#d84f4f] top-[7px] right-[7px] border border-white dark:border-card" />
         </button>
 
         {/* User menu */}
         <div className="relative" ref={menuRef}>
           <button
             onClick={() => setMenuOpen((v) => !v)}
-            className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-accent transition-colors"
+            className="flex items-center gap-1.5 rounded-full pl-1 pr-1.5 py-0.5 hover:bg-muted/60 transition-colors"
           >
-            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-semibold text-primary">
+            <div className="w-[31px] h-[31px] rounded-full bg-gradient-to-br from-[#d5eee4] to-[#e8f2ee] dark:from-emerald-500/25 dark:to-emerald-700/20 border border-[#09694f]/[0.14] dark:border-emerald-400/25 shadow-[0_3px_10px_rgba(17,69,52,0.1)] flex items-center justify-center text-[11px] font-bold text-[#245f49] dark:text-emerald-200">
               {initials}
             </div>
             <ChevronDown

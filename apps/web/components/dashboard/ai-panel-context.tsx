@@ -43,9 +43,9 @@ export function AIPanelDock() {
 
   return (
     <>
-      {/* Desktop: inline right column */}
-      <aside className="hidden xl:block w-80 shrink-0 border-l border-border/60 bg-card/40 overflow-y-auto">
-        <div className="p-4">{content}</div>
+      {/* Desktop: inline frosted right drawer */}
+      <aside className="qk-drawer hidden xl:block w-[360px] shrink-0 overflow-y-auto">
+        <div className="p-[18px]">{content}</div>
       </aside>
 
       {/* Mobile/tablet: floating trigger + slide-over sheet */}

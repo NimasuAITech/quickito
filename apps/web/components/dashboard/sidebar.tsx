@@ -115,17 +115,19 @@ function NavList({ items, pathname, collapsed, readOnlyModules }: NavListProps) 
               href={item.href}
               title={collapsed ? item.label : undefined}
               className={cn(
-                "group flex items-center gap-3 rounded-xl text-sm transition-all duration-150",
-                collapsed ? "justify-center px-2 py-2.5" : "px-3 py-2.5",
+                "group flex items-center gap-2.5 min-h-[34px] rounded-[6px] border text-[12px] font-medium transition-all duration-150 whitespace-nowrap",
+                collapsed ? "justify-center px-0" : "px-[9px]",
                 isActive
-                  ? "bg-sidebar-active text-sidebar-active-foreground font-medium shadow-sm"
-                  : "text-sidebar-foreground hover:bg-sidebar-foreground/10"
+                  ? "text-[#eafff7] border-[#6effca]/[0.11] bg-gradient-to-r from-[#27c28b]/20 to-[#27c28b]/[0.07] shadow-[inset_2px_0_#4fe0a9,0_7px_22px_rgba(0,0,0,0.1)]"
+                  : "border-transparent text-[#adbbb5] hover:bg-[#8fffd6]/[0.06] hover:border-[#8fffd6]/[0.06] hover:text-white hover:translate-x-[2px]"
               )}
             >
               <Icon
                 className={cn(
-                  "h-4 w-4 shrink-0 transition-transform group-hover:scale-110",
-                  isActive ? "text-sidebar-active-foreground" : ""
+                  "h-[17px] w-[17px] shrink-0 transition-all",
+                  isActive
+                    ? "text-[#65f0bb] drop-shadow-[0_0_5px_rgba(101,240,187,0.35)]"
+                    : "text-[#9cb0a7] group-hover:text-white"
                 )}
               />
               {!collapsed && (
@@ -134,17 +136,17 @@ function NavList({ items, pathname, collapsed, readOnlyModules }: NavListProps) 
                   {isReadOnly && (
                     <span
                       className={cn(
-                        "text-[10px] font-medium px-1.5 py-0.5 rounded-full shrink-0",
+                        "text-[9px] font-semibold px-1.5 py-0.5 rounded-full shrink-0",
                         isActive
-                          ? "bg-white/20 text-sidebar-active-foreground"
-                          : "bg-white/5 text-sidebar-foreground/70"
+                          ? "bg-white/15 text-[#eafff7]"
+                          : "bg-white/5 text-[#8ea198]"
                       )}
                     >
                       View only
                     </span>
                   )}
                   {item.badge && (
-                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-rose-500 text-white shrink-0">
+                    <span className="min-w-[18px] h-[18px] rounded-full grid place-items-center bg-[#88423a] text-[#ffd9d5] text-[9px] font-bold px-1 shrink-0">
                       {item.badge}
                     </span>
                   )}
@@ -179,9 +181,12 @@ function SidebarContent({
   const isCollapsed = !isMobile && collapsed;
 
   const isAdmin = tenantRole === "owner" || tenantRole === "admin";
-  const platformItems = DEFAULT_NAV.filter((i) => i.requiredRole !== "admin" || isAdmin);
-  // Platform items + module items, grouped into category sections.
-  const groups = groupNavItems([...platformItems, ...navItems]);
+  const overviewItem = DEFAULT_NAV[0]!;
+  const settingsItem = isAdmin ? DEFAULT_NAV[1] : undefined;
+  const modulesItem = isAdmin ? DEFAULT_NAV[2] : undefined;
+  // Grouped module items (keep overview pinned at top & settings pinned at bottom, matching the design)
+  const middleItems = [...navItems, ...(modulesItem ? [modulesItem] : [])];
+  const groups = groupNavItems(middleItems);
 
   function toggleCollapsed() {
     setCollapsed((prev) => {
@@ -194,78 +199,77 @@ function SidebarContent({
   return (
     <div
       className={cn(
-        "bg-sidebar text-sidebar-foreground flex flex-col h-full shrink-0",
-        isMobile ? "w-full" : "border-r border-sidebar-border transition-[width] duration-200",
-        isCollapsed ? "w-16" : isMobile ? "" : "w-64"
+        "qk-sidebar text-[#c4d0ca] flex flex-col h-full shrink-0 overflow-hidden transition-[width] duration-200",
+        isMobile ? "w-full" : isCollapsed ? "w-[60px]" : "w-[240px]"
       )}
     >
-      {/* Tenant branding + collapse/close toggle */}
-      <div
-        className={cn(
-          "py-4 border-b border-sidebar-border flex items-center gap-2",
-          isCollapsed ? "px-2 justify-center" : "px-4"
-        )}
-      >
-        <Link
-          href="/dashboard"
-          onClick={() => isMobile && setOpen(false)}
-          className="flex items-center gap-3 group min-w-0"
-        >
-          <div className="w-8 h-8 bg-brand-gradient rounded-lg flex items-center justify-center text-white font-bold text-sm shadow-sm group-hover:shadow-md transition-shadow shrink-0">
+      {/* Mobile header with tenant info + close button */}
+      {isMobile && (
+        <div className="relative z-10 px-3.5 py-3.5 border-b border-[#2b3a34] flex items-center gap-2.5">
+          <div className="qk-brand-mark w-8 h-8 flex items-center justify-center text-white font-bold text-sm shrink-0">
             {tenantName.charAt(0).toUpperCase()}
           </div>
-          {!isCollapsed && (
-            <div className="min-w-0">
-              <p className="font-semibold text-sm text-sidebar-foreground truncate leading-none">
-                {tenantName}
-              </p>
-              <p className="text-[11px] text-sidebar-foreground/60 mt-0.5">{tenantSlug}</p>
-            </div>
-          )}
-        </Link>
-        {isMobile ? (
+          <div className="min-w-0">
+            <p className="font-semibold text-sm text-white truncate leading-none">{tenantName}</p>
+            <p className="text-[11px] text-[#73847c] mt-0.5">{tenantSlug}</p>
+          </div>
           <button
             onClick={() => setOpen(false)}
             aria-label="Close menu"
-            className="ml-auto p-1 rounded-md text-sidebar-foreground hover:bg-sidebar-foreground/10 transition-colors shrink-0"
+            className="ml-auto p-1 rounded-md text-[#adbbb5] hover:bg-white/10 hover:text-white transition-colors shrink-0"
           >
             <X className="h-5 w-5" />
           </button>
-        ) : (
-          !isCollapsed && (
+        </div>
+      )}
+
+      {/* Nav — overview pinned on top, category-grouped modules below */}
+      <nav
+        className="relative z-10 flex-1 px-2.5 pt-3.5 pb-3 overflow-y-auto"
+        onClick={() => isMobile && setOpen(false)}
+      >
+        <div className="flex items-center gap-1 mb-1">
+          <div className="flex-1 min-w-0">
+            <NavList
+              items={[overviewItem]}
+              pathname={pathname}
+              collapsed={isCollapsed}
+              readOnlyModules={readOnlyModules}
+            />
+          </div>
+          {!isMobile && !isCollapsed && (
             <button
               onClick={toggleCollapsed}
               aria-label="Collapse sidebar"
-              className="ml-auto p-1 rounded-md text-sidebar-foreground hover:bg-sidebar-foreground/10 transition-colors shrink-0"
+              title="Collapse sidebar"
+              className="p-1.5 rounded-md text-[#73847c] hover:bg-white/10 hover:text-white transition-colors shrink-0"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-3.5 w-3.5" />
             </button>
-          )
+          )}
+        </div>
+
+        {!isMobile && isCollapsed && (
+          <button
+            onClick={toggleCollapsed}
+            aria-label="Expand sidebar"
+            title="Expand sidebar"
+            className="w-full h-7 mb-2 rounded-md grid place-items-center text-[#73847c] hover:bg-white/10 hover:text-white transition-colors"
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
         )}
-      </div>
 
-      {isCollapsed && (
-        <button
-          onClick={toggleCollapsed}
-          aria-label="Expand sidebar"
-          className="mx-auto mt-2 p-1.5 rounded-md text-sidebar-foreground hover:bg-sidebar-foreground/10 transition-colors"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </button>
-      )}
-
-      {/* Nav — category-grouped */}
-      <nav
-        className={cn("flex-1 py-3 overflow-y-auto", isCollapsed ? "px-2" : "px-3")}
-        onClick={() => isMobile && setOpen(false)}
-      >
         {groups.map((group) => (
-          <div key={group.section} className="mb-5">
-            {!isCollapsed && (
-              <p className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/45">
-                {group.label}
-              </p>
-            )}
+          <div key={group.section} className="mt-3.5">
+            <p
+              className={cn(
+                "text-[9px] font-bold uppercase tracking-[0.15em] pb-1.5 whitespace-nowrap",
+                isCollapsed ? "text-center text-[#60716a] px-0" : "text-[#6f8d82] px-[9px]"
+              )}
+            >
+              {isCollapsed ? "•••" : group.label}
+            </p>
             <NavList
               items={group.items}
               pathname={pathname}
@@ -276,15 +280,28 @@ function SidebarContent({
         ))}
       </nav>
 
-      {/* Footer */}
-      {!isCollapsed && (
-        <div className="px-4 py-3 border-t border-sidebar-border">
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-emerald-500" />
-            <p className="text-xs text-sidebar-foreground/70 truncate">All systems operational</p>
+      {/* Footer: Platform settings + operational dot */}
+      <div className="relative z-10 border-t border-[#2b3a34] px-2.5 pt-2.5 pb-3">
+        {settingsItem && (
+          <div onClick={() => isMobile && setOpen(false)}>
+            <NavList
+              items={[settingsItem]}
+              pathname={pathname}
+              collapsed={isCollapsed}
+              readOnlyModules={readOnlyModules}
+            />
           </div>
+        )}
+        <div
+          className={cn(
+            "flex items-center gap-2 pt-2.5 text-[#72837b] text-[9.5px] whitespace-nowrap",
+            isCollapsed ? "justify-center px-0" : "px-[9px]"
+          )}
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-[#35a872] shrink-0" />
+          {!isCollapsed && <span className="truncate">All systems operational</span>}
         </div>
-      )}
+      </div>
     </div>
   );
 }

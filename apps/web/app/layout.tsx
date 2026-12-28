@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Manrope } from "next/font/google";
+import { Manrope, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "sonner";
 import { ThemeProvider } from "@nimasu/ui";
@@ -9,6 +9,7 @@ import { ServiceWorkerRegistration } from "../components/ServiceWorkerRegistrati
 // Manrope is the Quickito brand typeface. We keep the CSS variable name
 // (--font-inter) that the shared Tailwind preset binds `font-sans` to.
 const brandFont = Manrope({ subsets: ["latin"], variable: "--font-inter" });
+const monoFont = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-ibm-mono" });
 
 export const metadata: Metadata = {
   title: {
@@ -32,7 +33,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#6366f1",
+  themeColor: "#08775b",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -48,7 +49,7 @@ export default async function RootLayout({
 
   return (
     <html lang="en" suppressHydrationWarning className={theme === "dark" ? "dark" : ""}>
-      <body className={`${brandFont.variable} font-sans antialiased`}>
+      <body className={`${brandFont.variable} ${monoFont.variable} font-sans antialiased`}>
         <ThemeProvider defaultTheme={theme}>
           {children}
           <Toaster richColors position="top-right" />

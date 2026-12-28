@@ -116,64 +116,66 @@ export function AIContextPanel({
 
   return (
     <div className="space-y-5">
-      <div>
-        <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+      <div className="pb-3 border-b border-border/70">
+        <p className="text-[9px] font-bold uppercase tracking-[0.08em] text-[#89938e] dark:text-muted-foreground mb-1">
           Selected record
         </p>
-        <p className="text-base font-bold text-foreground">{recordLabel}</p>
+        <p className="text-[14px] font-bold text-foreground">{recordLabel}</p>
       </div>
 
       {/* Context intelligence */}
-      <div className="rounded-xl border border-primary/15 bg-primary/5 p-4">
-        <div className="flex items-center gap-2.5 mb-3">
-          <div className="h-8 w-8 rounded-lg bg-brand-gradient grid place-items-center text-white shrink-0">
+      <div className="space-y-3">
+        <div className="flex items-center gap-2.5">
+          <div className="qk-spark-box h-[30px] w-[30px] rounded-[7px] grid place-items-center text-white shrink-0">
             <Sparkles className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-foreground leading-none">Context intelligence</p>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-[11.5px] font-bold text-foreground leading-none">Context intelligence</p>
+            <p className="text-[9.5px] text-muted-foreground mt-1">
               {loading ? "Analyzing…" : ctx?.aiAvailable ? "Updated just now" : "AI unavailable"}
             </p>
           </div>
+        </div>
+
+        <div className="qk-ai-summary rounded-[8px] p-3.5">
           {ctx?.aiAvailable && confidencePct > 0 && (
-            <span className="ml-auto text-[10px] font-bold uppercase tracking-wide text-primary bg-primary/10 rounded-full px-2 py-0.5 shrink-0">
+            <span className="inline-block mb-2 text-[8.5px] font-bold uppercase tracking-[0.04em] text-[#6258a8] dark:text-indigo-200 bg-[#e8e5f7] dark:bg-indigo-500/25 rounded-full px-2 py-0.5">
               {confidencePct}% confidence
             </span>
           )}
+          {loading ? (
+            <div className="space-y-2">
+              <div className="h-3 bg-muted rounded animate-pulse" />
+              <div className="h-3 bg-muted rounded animate-pulse w-4/5" />
+            </div>
+          ) : ctx?.aiAvailable && ctx.summary ? (
+            <p className="text-[11px] text-[#68677a] dark:text-foreground/80 leading-relaxed">{ctx.summary}</p>
+          ) : (
+            <p className="text-[11px] text-[#68677a] dark:text-muted-foreground leading-relaxed">
+              {ctx?.note ?? "Connect a model endpoint (QK_AI_MODE) to see an AI summary."} The signals below
+              are computed from live record data.
+            </p>
+          )}
         </div>
-
-        {loading ? (
-          <div className="space-y-2">
-            <div className="h-3 bg-muted rounded animate-pulse" />
-            <div className="h-3 bg-muted rounded animate-pulse w-4/5" />
-          </div>
-        ) : ctx?.aiAvailable && ctx.summary ? (
-          <p className="text-sm text-foreground/80 leading-relaxed">{ctx.summary}</p>
-        ) : (
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            {ctx?.note ?? "Connect a model endpoint (QK_AI_MODE) to see an AI summary."} The signals below
-            are computed from live record data.
-          </p>
-        )}
       </div>
 
       {/* Connected signals */}
       {signals.length > 0 && (
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">
+          <p className="text-[9px] font-bold uppercase tracking-[0.06em] text-[#78837e] dark:text-muted-foreground mb-2">
             Connected signals
           </p>
-          <div className="rounded-xl border border-border overflow-hidden divide-y divide-border">
+          <div className="rounded-[8px] border border-border/80 bg-white/70 dark:bg-card/60 overflow-hidden divide-y divide-border/60">
             {signals.map((s) => {
               const Icon = s.icon ? ICON_MAP[s.icon] : undefined;
               return (
-                <div key={s.label} className="flex items-center gap-3 p-3">
-                  <div className={`h-7 w-7 rounded-md grid place-items-center shrink-0 ${TONE[s.tone ?? "neutral"]}`}>
-                    {Icon ? <Icon className="h-4 w-4" /> : <span className="h-2 w-2 rounded-full bg-current" />}
+                <div key={s.label} className="flex items-center gap-2.5 p-2.5 min-h-[52px]">
+                  <div className={`h-7 w-7 rounded-[6px] grid place-items-center shrink-0 ${TONE[s.tone ?? "neutral"]}`}>
+                    {Icon ? <Icon className="h-[15px] w-[15px]" /> : <span className="h-2 w-2 rounded-full bg-current" />}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-foreground">{s.label}</p>
-                    <p className="text-[11px] text-muted-foreground truncate">{s.detail}</p>
+                    <p className="text-[10.5px] font-semibold text-foreground">{s.label}</p>
+                    <p className="text-[9.5px] text-muted-foreground truncate mt-0.5">{s.detail}</p>
                   </div>
                 </div>
               );
@@ -184,14 +186,14 @@ export function AIContextPanel({
 
       {/* Recommended action */}
       {ctx?.aiAvailable && ctx.recommendedAction && (
-        <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
-          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-primary mb-2">
+        <div className="qk-ai-recommendation rounded-[8px] p-3.5">
+          <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.06em] text-[#08775b] dark:text-emerald-300 mb-2">
             <Sparkles className="h-3.5 w-3.5" /> Recommended action
           </div>
-          <p className="text-xs text-foreground/80 leading-relaxed mb-3">{ctx.recommendedAction}</p>
+          <p className="text-[11px] text-[#53685e] dark:text-foreground/80 leading-relaxed mb-3">{ctx.recommendedAction}</p>
           <button
             type="button"
-            className="w-full h-8 rounded-lg border border-primary/40 bg-card text-primary text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-primary/10 transition-colors"
+            className="w-full h-[30px] rounded-[5px] border border-[#a6cdbb] dark:border-emerald-500/40 bg-white dark:bg-card text-[#08775b] dark:text-emerald-300 text-[10px] font-bold inline-flex items-center justify-center gap-1.5 hover:bg-[#e4f8f0]/60 dark:hover:bg-emerald-500/10 transition-colors"
             data-track="ai:apply-recommendation"
           >
             Apply recommendation <ArrowRight className="h-3.5 w-3.5" />
@@ -199,8 +201,8 @@ export function AIContextPanel({
         </div>
       )}
 
-      <p className="text-[10px] text-muted-foreground/70 text-center leading-relaxed">
-        AI suggestions may be inaccurate. Review before acting on operational decisions.
+      <p className="text-[9px] text-[#9aa29e] dark:text-muted-foreground/70 text-center leading-relaxed px-3">
+        AI suggestions may be inaccurate. Review operational impact before applying.
       </p>
     </div>
   );

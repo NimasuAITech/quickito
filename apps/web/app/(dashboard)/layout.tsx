@@ -60,11 +60,12 @@ export default async function DashboardLayout({
       <Providers>
         <MobileNavProvider>
           <AIPanelProvider>
-            <div className="flex flex-col h-screen bg-background overflow-hidden">
+            <div className="qk-app-canvas flex flex-col h-screen overflow-hidden">
               <BrandBar
                 navItems={navItems}
                 userName={tenantUser.name}
                 userEmail={tenantUser.email}
+                tenantName={tenant.name}
               />
               <div className="flex flex-1 min-h-0 overflow-hidden">
                 <DashboardSidebar
@@ -75,7 +76,7 @@ export default async function DashboardLayout({
                   readOnlyModules={readOnlyModules}
                   defaultCollapsed={defaultCollapsed}
                 />
-                <main className="flex-1 overflow-auto p-4 md:p-6 min-w-0">
+                <main className="flex-1 overflow-auto px-4 py-5 md:px-6 md:py-5 min-w-0">
                   {children}
                 </main>
                 <AIPanelDock />

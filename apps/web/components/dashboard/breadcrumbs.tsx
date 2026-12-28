@@ -71,12 +71,12 @@ export function Breadcrumbs({ variant = "block" }: { variant?: "block" | "inline
   }));
 
   return (
-    <nav aria-label="Breadcrumb" className={variant === "block" ? "mb-5" : undefined}>
-      <ol className="flex items-center gap-1.5 text-sm text-muted-foreground">
+    <nav aria-label="Breadcrumb" className={variant === "block" ? "mb-4" : undefined}>
+      <ol className="flex items-center gap-1 text-[10.5px] text-[#7a8580] dark:text-muted-foreground">
         {crumbs.map((crumb) => (
-          <li key={crumb.href} className="flex items-center gap-1.5">
+          <li key={crumb.href} className="flex items-center gap-1">
             {crumb.isLast ? (
-              <span className="font-medium text-foreground">{crumb.label}</span>
+              <span className="font-semibold text-[#46514c] dark:text-foreground">{crumb.label}</span>
             ) : (
               <>
                 <Link
@@ -85,7 +85,7 @@ export function Breadcrumbs({ variant = "block" }: { variant?: "block" | "inline
                 >
                   {crumb.label}
                 </Link>
-                <ChevronRight className="h-3.5 w-3.5 opacity-50" />
+                <ChevronRight className="h-3 w-3 opacity-60" />
               </>
             )}
           </li>
