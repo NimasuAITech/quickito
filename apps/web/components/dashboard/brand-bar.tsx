@@ -18,6 +18,7 @@ import type { NavItem } from "@nimasu/types";
 import { authClient } from "@nimasu/auth/client";
 import { useMobileNav } from "./mobile-nav-context";
 import { CommandPalette } from "./command-palette";
+import { SupportModal } from "./support-modal";
 
 interface BrandBarProps {
   navItems: NavItem[];
@@ -45,6 +46,7 @@ export function BrandBar({
   const pathname = usePathname();
   const { setOpen: setMobileNavOpen } = useMobileNav();
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -158,7 +160,9 @@ export function BrandBar({
 
         <button
           type="button"
-          aria-label="Help"
+          onClick={() => setSupportOpen(true)}
+          aria-label="Help & Support"
+          title="Help & Support"
           className="w-9 h-9 rounded-lg hidden sm:grid place-items-center text-[#59645f] dark:text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors"
         >
           <HelpCircle className="h-[18px] w-[18px]" />
@@ -293,6 +297,7 @@ export function BrandBar({
       </div>
 
       <CommandPalette navItems={navItems} open={cmdOpen} onOpenChange={setCmdOpen} />
+      <SupportModal open={supportOpen} onClose={() => setSupportOpen(false)} />
     </header>
   );
 }

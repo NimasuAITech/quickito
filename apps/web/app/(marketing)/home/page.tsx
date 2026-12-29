@@ -87,15 +87,15 @@ const STATS = [
 // Plans mirror the seed's plan catalogue (src/db/src/seed.ts).
 const PLANS = [
   {
-    name: "MFG Starter",
-    price: "₹49",
+    name: "Starter",
+    price: "₹499",
     tagline: "For small factories getting started",
     features: ["Enquiry & Quotation", "Inventory", "Sales Orders", "Embedded analytics", "Web & mobile"],
     featured: false,
   },
   {
-    name: "MFG Growth",
-    price: "₹149",
+    name: "Growth",
+    price: "₹1,049",
     tagline: "For scaling factories that need the full flow",
     features: ["Everything in Starter", "BoM & Process", "Purchase & GRN", "Cross-factory analytics", "Priority support"],
     featured: true,

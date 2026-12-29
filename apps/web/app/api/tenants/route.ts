@@ -6,6 +6,8 @@ import {
   tenantModules,
   featureFlagOverrides,
   memberships,
+  plans,
+  subscriptions,
   qkRoleAssignments,
   qkCompanyProfile,
   qkWarehouses,
@@ -13,7 +15,7 @@ import {
 } from "@/lib/active-db";
 import { eq } from "drizzle-orm";
 import { env } from "@nimasu/config";
-import { detectGeoFromHeaders } from "@/lib/currency";
+import { detectGeoFromHeaders, DEFAULT_MODULE_PRICES_USD, convertFromUsd } from "@/lib/currency";
 import { TRIAL_DAYS } from "@/lib/trial-billing";
 
 // Modules every new Quickito tenant gets (mirrors seed CORE_MODULE_IDS).
@@ -86,12 +88,15 @@ export async function POST(req: NextRequest) {
     const currency = body.currency?.trim().toUpperCase() || geo.currency;
     const trialEndsAt = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
 
-    // 1. Tenant (14-day trial + geo-detected currency)
+    const starterPlan = await db.query.plans.findFirst({ where: eq(plans.name, "Starter") });
+
+    // 1. Tenant (14-day trial + geo-detected currency + starter plan)
     const [tenant] = await db
       .insert(tenants)
       .values({
         slug,
         name: companyName,
+        planId: starterPlan?.id ?? null,
         status: "trial",
         trialEndsAt,
         metadata: { vertical: "quickito", country, currency },
@@ -100,9 +105,37 @@ export async function POST(req: NextRequest) {
     if (!tenant) throw new Error("Failed to create tenant");
     const tenantId = tenant.id;
 
-    // 2. Install core modules
+    // 1b. Subscription record (trialing)
+    if (starterPlan) {
+      await db.insert(subscriptions).values({
+        tenantId,
+        planId: starterPlan.id,
+        provider: currency === "INR" ? "razorpay" : "stripe",
+        providerSubscriptionId: `sub_${tenantId}`,
+        status: "trialing",
+        currentPeriodStart: new Date(),
+        currentPeriodEnd: trialEndsAt,
+      }).onConflictDoNothing();
+    }
+
+    // 2. Install core modules with per-module costing persisted in config
     await db.insert(tenantModules).values(
-      CORE_MODULE_IDS.map((moduleId) => ({ tenantId, moduleId, status: "active" as const, installedBy: null }))
+      CORE_MODULE_IDS.map((moduleId) => {
+        const priceUsd = DEFAULT_MODULE_PRICES_USD[moduleId] ?? 0;
+        const priceLocal = convertFromUsd(priceUsd, currency);
+        return {
+          tenantId,
+          moduleId,
+          status: "active" as const,
+          installedBy: null,
+          config: {
+            priceMonthlyUsd: priceUsd,
+            priceMonthlyLocal: priceLocal,
+            currency,
+            subscribedAt: new Date().toISOString(),
+          },
+        };
+      })
     ).onConflictDoNothing();
 
     // 3. Enable trial feature flags

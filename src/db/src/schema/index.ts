@@ -11,4 +11,5 @@ export * from "./sales";
 export * from "./purchase";
 export * from "./billing";
 export * from "./compliance";
+export * from "./support";
 
