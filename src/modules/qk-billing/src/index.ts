@@ -633,3 +633,29 @@ export async function syncSalesOrderDocs(tenantId: string, userId: string, soId:
   const sent = await withTenant(tenantId, (tx) => tx.query.qkDispatches.findFirst({ where: and(eq(qkDispatches.tenantId, tenantId), eq(qkDispatches.deliveryId, deliveryId)) }));
   if (!sent) await createDispatch(tenantId, userId, { deliveryId });
 }
+
+/** Order lines with the quantity not yet on a live invoice. */
+export async function uninvoicedSoLines(tenantId: string, soId: string) {
+  const { so, items } = await prefillInvoiceFromSo(tenantId, soId);
+  const used = await withTenant(tenantId, async (tx) => {
+    const invoices = await tx.query.qkInvoices.findMany({ where: and(eq(qkInvoices.tenantId, tenantId), eq(qkInvoices.soId, soId)) });
+    const sums = new Map<string, number>();
+    for (const inv of invoices.filter((x: any) => x.status !== "cancelled")) {
+      for (const l of await tx.query.qkInvoiceItems.findMany({ where: eq(qkInvoiceItems.invoiceId, inv.id) })) {
+        if (l.soItemId) sums.set(l.soItemId, (sums.get(l.soItemId) ?? 0) + Number(l.qty));
+      }
+    }
+    return sums;
+  });
+  return { so, lines: items.map((i: any) => ({ ...i, left: Number(i.qty) - (used.get(i.id) ?? 0) })).filter((i: any) => i.left > 0) };
+}
+
+export async function setInvoiceHeader(tenantId: string, id: string, invoiceDate: string, meta: Record<string, string>) {
+  await withTenant(tenantId, (tx) => tx.update(qkInvoices).set({ ...(invoiceDate ? { invoiceDate: new Date(invoiceDate) } : {}), meta }).where(and(eq(qkInvoices.tenantId, tenantId), eq(qkInvoices.id, id))));
+}
+
+export async function getInvoiceRef(tenantId: string, id: string) {
+  const invoice = await withTenant(tenantId, (tx) => tx.query.qkInvoices.findFirst({ where: and(eq(qkInvoices.tenantId, tenantId), eq(qkInvoices.id, id)) }));
+  if (!invoice) throw new Error("Invoice not found");
+  return { soId: invoice.soId, partyId: invoice.partyId };
+}

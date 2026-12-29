@@ -34,6 +34,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       canUpdate={can(qkUser, "qk:sales-order:update")}
       canFulfill={can(qkUser, "qk:sales-order:fulfill")}
     />
+    {data.so.meta && <p className="mt-4 text-sm text-muted-foreground print:hidden">Owner: {data.so.meta["owner"] || "—"} · Customer PO: {data.so.meta["poNumber"] || "—"} · Discount: {data.so.meta["discountPct"] || "0"}%</p>}
     </>
   );
 }

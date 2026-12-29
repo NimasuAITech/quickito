@@ -36,7 +36,7 @@ export default async function DeliveriesPage() {
             data-track="delivery:new"
             className="bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
           >
-            + New Delivery
+            + Delivery
           </a>
         )}
       </div>

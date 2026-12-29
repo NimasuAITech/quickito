@@ -16,7 +16,7 @@ export function EnquiryForm({ parties }: { parties: PartyOption[] }) {
   return (
     <>
       <Button onClick={() => setOpen(true)} data-track="enquiry:new">
-        <Plus className="h-4 w-4 mr-1.5" /> New inquiry
+        <Plus className="h-4 w-4 mr-1.5" /> Inquiry
       </Button>
       <EnquiryCreateSheet parties={parties} open={open} onOpenChange={setOpen} />
     </>

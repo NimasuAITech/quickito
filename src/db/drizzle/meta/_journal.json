@@ -129,6 +129,8 @@
       "breakpoints": true
     },
     { "idx": 18, "version": "7", "when": 1798588800000, "tag": "0017_meta_approval", "breakpoints": true },
-    { "idx": 19, "version": "7", "when": 1798675200000, "tag": "0018_item_meta", "breakpoints": true }
+    { "idx": 19, "version": "7", "when": 1798675200000, "tag": "0018_item_meta", "breakpoints": true },
+    { "idx": 20, "version": "7", "when": 1798761600000, "tag": "0019_doc_meta", "breakpoints": true },
+    { "idx": 21, "version": "7", "when": 1798848000000, "tag": "0020_invoice_meta", "breakpoints": true }
   ]
 }

@@ -453,3 +453,7 @@ export async function replaceSalesOrderLines(tenantId: string, soId: string, inp
     await tx.update(qkSalesOrders).set({ subtotal: String(t.subtotal), taxTotal: String(t.taxTotal), grandTotal: String(t.grandTotal), updatedAt: new Date() }).where(where);
   });
 }
+
+export async function setSalesOrderHeader(tenantId: string, id: string, orderDate: string, quotationId: string | null, meta: Record<string, string>) {
+  await withTenant(tenantId, (tx) => tx.update(qkSalesOrders).set({ ...(orderDate ? { orderDate: new Date(orderDate) } : {}), quotationId, meta }).where(and(eq(qkSalesOrders.tenantId, tenantId), eq(qkSalesOrders.id, id))));
+}

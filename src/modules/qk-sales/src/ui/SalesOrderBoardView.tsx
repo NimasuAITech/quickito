@@ -15,7 +15,6 @@ import {
 } from "@nimasu/qk-shared/ui-kit";
 import { ShoppingCart, IndianRupee, PackageOpen, Users } from "lucide-react";
 import type { SalesOrderRow, QkSalesMetrics, PartyOption, ItemOption, AcceptedQuotationOption } from "../index";
-import { SalesOrderForm } from "./SalesOrderForm";
 import { ConvertFromQuotationDialog } from "./ConvertFromQuotationDialog";
 
 const STAGES: { key: string; label: string }[] = [
@@ -121,7 +120,7 @@ export function SalesOrderBoardView({
           canCreate ? (
             <div className="flex items-center gap-2">
               <ConvertFromQuotationDialog quotations={convertibleQuotations} />
-              <SalesOrderForm customers={customers} items={items} />
+              <Link href="/dashboard/sales-orders/new" className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">+ Sales order</Link>
             </div>
           ) : undefined
         }

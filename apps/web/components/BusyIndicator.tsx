@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 /** Shows a toast while a save is in flight and blocks the button that started it. */
 export function BusyIndicator() {
@@ -30,10 +31,11 @@ export function BusyIndicator() {
     return () => { window.fetch = original; document.removeEventListener("click", onClick, true); };
   }, []);
   if (!pending) return null;
-  return (
-    <div role="status" className="fixed bottom-4 right-4 z-50 w-48 rounded-lg border border-border bg-card p-3 text-sm shadow-lg">
+  return createPortal(
+    <div role="status" className="fixed bottom-4 right-4 z-[100] w-48 rounded-lg border border-border bg-card p-3 text-sm shadow-lg">
       Working…
       <div className="mt-2 h-1 animate-pulse rounded bg-primary" />
-    </div>
+    </div>,
+    document.body,
   );
 }

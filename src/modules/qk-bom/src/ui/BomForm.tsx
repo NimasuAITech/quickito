@@ -73,7 +73,7 @@ export function BomForm({
 
   return (
     <>
-      <Button onClick={() => setOpen(true)} data-track="bom:new"><Plus className="h-4 w-4 mr-1.5" /> New BoM</Button>
+      <Button onClick={() => setOpen(true)} data-track="bom:new"><Plus className="h-4 w-4 mr-1.5" /> BoM</Button>
       <Sheet open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
         <SheetHeader eyebrow="Engineering & Supply · BoM" title="New bill of materials" description="Define components and routing for a finished good." onClose={() => { setOpen(false); reset(); }} />
         <form onSubmit={submit} className="contents">

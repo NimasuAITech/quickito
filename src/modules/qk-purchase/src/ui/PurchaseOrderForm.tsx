@@ -75,7 +75,7 @@ export function PurchaseOrderForm({ suppliers, items }: { suppliers: SupplierOpt
 
   return (
     <>
-      <Button onClick={() => setOpen(true)} data-track="purchase-order:new"><Plus className="h-4 w-4 mr-1.5" /> New PO</Button>
+      <Button onClick={() => setOpen(true)} data-track="purchase-order:new"><Plus className="h-4 w-4 mr-1.5" /> PO</Button>
       <Sheet open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
         <SheetHeader eyebrow="Engineering & Supply · Purchase order" title="New purchase order" description="Create a PO for a supplier." onClose={() => { setOpen(false); reset(); }} />
         <form onSubmit={submit} className="contents">

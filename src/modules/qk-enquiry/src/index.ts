@@ -527,3 +527,12 @@ export async function updateQuotationTerms(tenantId: string, id: string, terms: 
   return withTenant(tenantId, (tx) => tx.update(qkQuotations).set({ terms, approvedBy: null, approvedAt: null, updatedAt: new Date() })
     .where(and(eq(qkQuotations.tenantId, tenantId), eq(qkQuotations.id, id), eq(qkQuotations.status, "draft"))));
 }
+
+export async function setQuotationHeader(tenantId: string, id: string, quoteDate: string, meta: Record<string, string>) {
+  await withTenant(tenantId, (tx) => tx.update(qkQuotations).set({ ...(quoteDate ? { quoteDate: new Date(quoteDate) } : {}), meta }).where(and(eq(qkQuotations.tenantId, tenantId), eq(qkQuotations.id, id))));
+}
+
+export async function addCustomer(tenantId: string, name: string) {
+  const [party] = await withTenant(tenantId, (tx) => tx.insert(qkParties).values({ tenantId, kind: "customer", name }).returning({ id: qkParties.id }));
+  return party!.id;
+}

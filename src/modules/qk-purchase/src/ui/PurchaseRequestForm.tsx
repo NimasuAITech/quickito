@@ -57,7 +57,7 @@ export function PurchaseRequestForm({ items }: { items: ItemOption[] }) {
 
   return (
     <>
-      <Button onClick={() => setOpen(true)} data-track="purchase-request:new"><Plus className="h-4 w-4 mr-1.5" /> New PR</Button>
+      <Button onClick={() => setOpen(true)} data-track="purchase-request:new"><Plus className="h-4 w-4 mr-1.5" /> PR</Button>
       <Sheet open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
         <SheetHeader eyebrow="Engineering & Supply · Purchase request" title="New purchase request" description="Raise an indent for materials or services." onClose={() => { setOpen(false); reset(); }} />
         <form onSubmit={submit} className="contents">

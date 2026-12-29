@@ -74,7 +74,7 @@ export function QuotationsView({ quotations, canCreate = false }: { quotations: 
                 <Button variant="outline" data-track="quotation:import"><Sparkles className="h-4 w-4 mr-1.5" /> Import</Button>
               </Link>
               <Link href="/dashboard/quotations/new">
-                <Button data-track="quotation:new"><Plus className="h-4 w-4 mr-1.5" /> New quotation</Button>
+                <Button data-track="quotation:new"><Plus className="h-4 w-4 mr-1.5" /> Quotation</Button>
               </Link>
             </div>
           ) : undefined

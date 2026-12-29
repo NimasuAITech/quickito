@@ -83,6 +83,7 @@ export const qkQuotations = learnity.table("qk_quotations", {
   notes: text("notes"),
   approvedBy: text("approved_by"),
   approvedAt: timestamp("approved_at", { withTimezone: true }),
+  meta: jsonb("meta").$type<Record<string, string>>(),
   createdBy: text("created_by").references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

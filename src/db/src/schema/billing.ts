@@ -1,4 +1,4 @@
-import { uuid, text, timestamp, numeric, integer, boolean, unique, index } from "drizzle-orm/pg-core";
+import { jsonb, uuid, text, timestamp, numeric, integer, boolean, unique, index } from "drizzle-orm/pg-core";
 import { learnity } from "@nimasu/db-core/schema";
 import { tenants, users } from "@nimasu/db-core/schema";
 import { qkParties } from "./parties";
@@ -41,6 +41,7 @@ export const qkInvoices = learnity.table("qk_invoices", {
   ewayValidUpto: timestamp("eway_valid_upto", { withTimezone: true }),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelReason: text("cancel_reason"),
+  meta: jsonb("meta").$type<Record<string, string>>(),
   createdBy: text("created_by").references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

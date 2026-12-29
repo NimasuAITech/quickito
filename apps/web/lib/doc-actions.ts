@@ -1,0 +1,98 @@
+"use server";
+import { can } from "@nimasu/qk-shared";
+import { addCustomer, createQuotation, getEnquiry, getQuotation, setQuotationHeader } from "@nimasu/qk-enquiry";
+import { createSalesOrder, replaceSalesOrderLines, setSalesOrderHeader, type EditLine } from "@nimasu/qk-sales";
+import { createInvoice, createDelivery, createDispatch, getInvoiceRef, setInvoiceHeader, uninvoicedSoLines } from "@nimasu/qk-billing";
+import { requireTenantContext } from "./tenant";
+import { requireSession } from "./session";
+
+async function context(permission: Parameters<typeof can>[1]) {
+  const [tenant, { qkUser }] = await Promise.all([requireTenantContext(), requireSession()]);
+  if (!can(qkUser, permission)) throw new Error("Forbidden");
+  return { tenantId: tenant.id, userId: qkUser.id };
+}
+
+export async function sourceLines(kind: "quote" | "so", id: string) {
+  const { tenantId } = await context(kind === "quote" ? "qk:enquiry:read" : "qk:quotation:read");
+  const data = kind === "quote" ? await getEnquiry(tenantId, id) : await getQuotation(tenantId, id);
+  return ((data?.items ?? []) as any[]).map((i) => ({ description: String(i.description), qty: String(i.qty), uom: String(i.uom ?? ""), rate: String(i.rate ?? "0"), taxRate: String(i.taxRate ?? "18") }));
+}
+
+export async function createDoc(kind: "quote" | "so", h: Record<string, string>, input: EditLine[], discount: number): Promise<{ id?: string; error?: string }> {
+  try {
+    const { tenantId, userId } = await context(kind === "quote" ? "qk:quotation:create" : "qk:sales-order:create");
+    if (!(discount >= 0 && discount <= 100)) throw new Error("Discount must be 0 to 100");
+    const lines = input.filter((l) => l.description.trim());
+    if (!lines.length || lines.some((l) => !(Number(l.qty) > 0) || !(Number(l.rate) >= 0))) throw new Error("Check item description, quantity and rate");
+    const net = lines.map((l) => ({ ...l, rate: (Math.round(Number(l.rate) * (100 - discount)) / 100).toFixed(2) }));
+    const meta = { owner: h["owner"] ?? "", poNumber: h["poNumber"] ?? "", discountPct: String(discount) };
+    const common = { partyId: h["partyId"] || null, notes: h["notes"] || null, terms: h["terms"] || null };
+    if (kind === "quote") {
+      const q = await createQuotation(tenantId, userId, { ...common, enquiryId: h["sourceId"] || null, validTill: h["due"] || null, items: net });
+      await setQuotationHeader(tenantId, q!.id, h["date"] ?? "", meta);
+      return { id: q!.id };
+    }
+    const so = await createSalesOrder(tenantId, userId, { ...common, expectedDispatchAt: h["due"] || null, items: net });
+    await replaceSalesOrderLines(tenantId, so!.id, lines.map((l) => ({ ...l, discountPct: String(discount) })));
+    await setSalesOrderHeader(tenantId, so!.id, h["date"] ?? "", h["sourceId"] || null, meta);
+    return { id: so!.id };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Could not create" };
+  }
+}
+
+export async function billableLines(soId: string) {
+  const { tenantId } = await context("qk:invoice:create");
+  const { so, lines } = await uninvoicedSoLines(tenantId, soId);
+  return { partyId: String(so.partyId ?? ""), lines: lines.map((i: any) => ({ soItemId: String(i.id), description: String(i.description), qty: String(i.left), uom: String(i.uom ?? ""), rate: String(i.rate), taxRate: String(i.taxRate) })) };
+}
+
+export async function createTaxInvoice(h: Record<string, string>, input: (EditLine & { soItemId?: string })[], discount: number): Promise<{ id?: string; error?: string }> {
+  try {
+    const { tenantId, userId } = await context("qk:invoice:create");
+    if (!(discount >= 0 && discount <= 100)) throw new Error("Discount must be 0 to 100");
+    const lines = input.filter((l) => l.description.trim());
+    if (!lines.length || lines.some((l) => !(Number(l.qty) > 0) || !(Number(l.rate) >= 0))) throw new Error("Check item description, quantity and rate");
+    const soId = h["sourceId"] || null;
+    let partyId = h["partyId"] || null;
+    if (soId) {
+      const open = await uninvoicedSoLines(tenantId, soId);
+      partyId = open.so.partyId ?? partyId;
+      for (const l of lines.filter((x) => x.soItemId)) {
+        const left = open.lines.find((x: any) => x.id === l.soItemId)?.left ?? 0;
+        const asked = lines.filter((x) => x.soItemId === l.soItemId).reduce((s, x) => s + Number(x.qty), 0);
+        if (asked > left) throw new Error(`Only ${left} of "${l.description}" is left to invoice`);
+      }
+    }
+    const invoice = await createInvoice(tenantId, userId, {
+      soId, partyId, dueDate: h["due"] || null, notes: h["notes"] || null,
+      interState: h["supply"] !== h["seller"],
+      items: lines.map((l) => ({ ...l, soItemId: l.soItemId ?? null, rate: (Math.round(Number(l.rate) * (100 - discount)) / 100).toFixed(2) })),
+    });
+    await setInvoiceHeader(tenantId, invoice.id, h["date"] ?? "", { owner: h["owner"] ?? "", placeOfSupply: h["supply"] ?? "", discountPct: String(discount) });
+    return { id: invoice.id };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Could not create" };
+  }
+}
+
+export async function newCustomer(kind: "quote" | "so" | "inv", name: string) {
+  const { tenantId } = await context(kind === "quote" ? "qk:quotation:create" : kind === "so" ? "qk:sales-order:create" : "qk:invoice:create");
+  return addCustomer(tenantId, name.trim());
+}
+
+export async function createShipment(kind: "delivery" | "dispatch", h: Record<string, string>): Promise<string | null> {
+  try {
+    const { tenantId, userId } = await context("qk:dispatch:create");
+    if (!h["sourceId"]) throw new Error(kind === "delivery" ? "Choose an invoice" : "Choose a delivery");
+    if (kind === "delivery") {
+      const ref = await getInvoiceRef(tenantId, h["sourceId"]);
+      await createDelivery(tenantId, userId, { invoiceId: h["sourceId"], soId: ref.soId, partyId: ref.partyId, deliveryDate: h["date"] || null, notes: h["notes"] || null });
+    } else {
+      await createDispatch(tenantId, userId, { deliveryId: h["sourceId"], vehicleNo: h["vehicleNo"] || null, lrNo: h["lrNo"] || null, transporterName: h["transporterName"] || null, estimatedArrivalAt: h["date"] || null });
+    }
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : "Could not create";
+  }
+}

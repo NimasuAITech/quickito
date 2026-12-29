@@ -57,7 +57,7 @@ export default async function InvoicesPage() {
             data-track="invoice:new"
             className="bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
           >
-            + New Invoice
+            + Invoice
           </a>
         )}
       </div>
