@@ -124,20 +124,6 @@
     {
       "idx": 17,
       "version": "7",
-      "when": 1798554000000,
-      "tag": "0016_dispatch_deliveries",
-      "breakpoints": true
-    },
-    {
-      "idx": 18,
-      "version": "7",
-      "when": 1798558000000,
-      "tag": "0017_support_tickets",
-      "breakpoints": true
-    },
-    {
-      "idx": 17,
-      "version": "7",
       "when": 1798502400000,
       "tag": "0016_so_item_discount",
       "breakpoints": true
@@ -145,6 +131,20 @@
     { "idx": 18, "version": "7", "when": 1798588800000, "tag": "0017_meta_approval", "breakpoints": true },
     { "idx": 19, "version": "7", "when": 1798675200000, "tag": "0018_item_meta", "breakpoints": true },
     { "idx": 20, "version": "7", "when": 1798761600000, "tag": "0019_doc_meta", "breakpoints": true },
-    { "idx": 21, "version": "7", "when": 1798848000000, "tag": "0020_invoice_meta", "breakpoints": true }
+    { "idx": 21, "version": "7", "when": 1798848000000, "tag": "0020_invoice_meta", "breakpoints": true },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798900000000,
+      "tag": "0021_dispatch_deliveries",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798900060000,
+      "tag": "0022_support_tickets",
+      "breakpoints": true
+    }
   ]
 }
