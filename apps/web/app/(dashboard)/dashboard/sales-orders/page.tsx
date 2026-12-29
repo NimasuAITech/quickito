@@ -18,16 +18,17 @@ export default async function Page() {
   if (!can(qkUser, "qk:sales-order:read"))
     return <div className="max-w-2xl text-sm text-muted-foreground">You don&apos;t have access to sales orders.</div>;
 
-  const [orders, metrics, customers, items, convertibleQuotations] = await Promise.all([
+  const [orders, metrics, customers, items, convertibleQuotations, showTimeline] = await Promise.all([
     listSalesOrders(tenant.id),
     getSalesMetrics(tenant.id),
     listCustomerOptions(tenant.id),
     listItemOptions(tenant.id),
     listConvertibleQuotations(tenant.id),
+    timelineEnabled(tenant.id, tenant.slug),
   ]);
 
   return (
-    <TimelineSwitch rows={timelineEnabled(tenant.slug) ? toTimeline(orders, "/dashboard/sales-orders") : null}>
+    <TimelineSwitch rows={showTimeline ? toTimeline(orders, "/dashboard/sales-orders") : null}>
     <SalesOrderBoardView
       orders={orders}
       metrics={metrics}

@@ -21,6 +21,7 @@ import {
   History,
   ChevronRight,
   ChevronLeft,
+  ChevronDown,
   ShoppingCart,
   ShoppingBag,
   CheckCircle,
@@ -28,16 +29,19 @@ import {
   Layers,
   Workflow,
   Wrench,
+  Truck,
+  Receipt,
   X,
 } from "lucide-react";
 import { useState } from "react";
 import { useMobileNav } from "./mobile-nav-context";
-import { groupNavItems } from "../../lib/nav-groups";
+import { groupNavItems, NAV_GROUPS } from "../../lib/nav-groups";
 
 const ICON_MAP: Record<string, React.ElementType> = {
   dashboard: LayoutDashboard,
   settings: Settings,
   modules: Package,
+  package: Package,
   people: Users,
   courses: BookOpen,
   assignments: ClipboardList,
@@ -48,6 +52,9 @@ const ICON_MAP: Record<string, React.ElementType> = {
   clipboard: ClipboardList,
   "clipboard-list": ClipboardList,
   file: FileText,
+  "file-text": FileText,
+  receipt: Receipt,
+  truck: Truck,
   calendar: CalendarClock,
   boxes: Boxes,
   history: History,
@@ -63,7 +70,6 @@ const ICON_MAP: Record<string, React.ElementType> = {
 const DEFAULT_NAV: NavItem[] = [
   { id: "dashboard", label: "Operations overview", href: "/dashboard", icon: "dashboard", requiredRole: "member" },
   { id: "settings", label: "Platform settings", href: "/dashboard/settings", icon: "settings", requiredRole: "admin" },
-  { id: "modules", label: "Modules", href: "/dashboard/modules", icon: "modules", requiredRole: "admin" },
 ];
 
 function setCollapsedCookie(collapsed: boolean) {
@@ -87,75 +93,201 @@ interface NavListProps {
   readOnlyModules: string[];
 }
 
+function NavItemLink({
+  item,
+  pathname,
+  collapsed,
+  readOnlyModules,
+  allHrefs,
+  nested = false,
+}: {
+  item: NavItem;
+  pathname: string;
+  collapsed: boolean;
+  readOnlyModules: string[];
+  allHrefs: string[];
+  nested?: boolean;
+}) {
+  const Icon = ICON_MAP[item.icon ?? ""] ?? LayoutDashboard;
+  const exactMatch = pathname === item.href;
+  const prefixMatch =
+    item.href !== "/dashboard" &&
+    pathname.startsWith(item.href + "/") &&
+    !allHrefs.some(
+      (h) =>
+        h !== item.href &&
+        h.startsWith(item.href + "/") &&
+        pathname.startsWith(h)
+    );
+  const isActive = exactMatch || prefixMatch;
+  const isReadOnly = readOnlyModules.includes(item.id);
+
+  return (
+    <li>
+      <Link
+        href={item.href}
+        title={collapsed ? item.label : undefined}
+        className={cn(
+          "group flex items-center gap-2.5 min-h-[34px] rounded-[6px] border text-[12px] font-medium transition-all duration-150 whitespace-nowrap",
+          collapsed ? "justify-center px-0" : nested ? "pl-3 pr-[9px] min-h-[31px] text-[11.5px]" : "px-[9px]",
+          isActive
+            ? "text-[#eafff7] border-[#6effca]/[0.11] bg-gradient-to-r from-[#27c28b]/20 to-[#27c28b]/[0.07] shadow-[inset_2px_0_#4fe0a9,0_7px_22px_rgba(0,0,0,0.1)]"
+            : "border-transparent text-[#adbbb5] hover:bg-[#8fffd6]/[0.06] hover:border-[#8fffd6]/[0.06] hover:text-white hover:translate-x-[2px]"
+        )}
+      >
+        <Icon
+          className={cn(
+            "shrink-0 transition-all",
+            nested ? "h-[15px] w-[15px]" : "h-[17px] w-[17px]",
+            isActive
+              ? "text-[#65f0bb] drop-shadow-[0_0_5px_rgba(101,240,187,0.35)]"
+              : "text-[#9cb0a7] group-hover:text-white"
+          )}
+        />
+        {!collapsed && (
+          <>
+            <span className="flex-1 truncate">{item.label}</span>
+            {isReadOnly && (
+              <span
+                className={cn(
+                  "text-[9px] font-semibold px-1.5 py-0.5 rounded-full shrink-0",
+                  isActive
+                    ? "bg-white/15 text-[#eafff7]"
+                    : "bg-white/5 text-[#8ea198]"
+                )}
+              >
+                View only
+              </span>
+            )}
+            {item.badge && (
+              <span className="min-w-[18px] h-[18px] rounded-full grid place-items-center bg-[#88423a] text-[#ffd9d5] text-[9px] font-bold px-1 shrink-0">
+                {item.badge}
+              </span>
+            )}
+          </>
+        )}
+      </Link>
+    </li>
+  );
+}
+
+function SubMenuGroup({
+  label,
+  items,
+  pathname,
+  collapsed,
+  readOnlyModules,
+  allHrefs,
+}: {
+  label: string;
+  items: NavItem[];
+  pathname: string;
+  collapsed: boolean;
+  readOnlyModules: string[];
+  allHrefs: string[];
+}) {
+  const hasActiveChild = items.some(
+    (item) => pathname === item.href || pathname.startsWith(item.href + "/")
+  );
+  const [open, setOpen] = useState(true);
+  const isOpen = open || hasActiveChild;
+
+  if (collapsed) {
+    return (
+      <>
+        {items.map((item) => (
+          <NavItemLink
+            key={item.id}
+            item={item}
+            pathname={pathname}
+            collapsed={collapsed}
+            readOnlyModules={readOnlyModules}
+            allHrefs={allHrefs}
+          />
+        ))}
+      </>
+    );
+  }
+
+  return (
+    <li className="pt-0.5">
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
+        className={cn(
+          "w-full flex items-center gap-2.5 min-h-[34px] rounded-[6px] px-[9px] text-[12px] font-medium transition-colors whitespace-nowrap",
+          hasActiveChild ? "text-[#eafff7]" : "text-[#adbbb5] hover:bg-[#8fffd6]/[0.06] hover:text-white"
+        )}
+      >
+        <Receipt className={cn("h-[17px] w-[17px] shrink-0", hasActiveChild ? "text-[#65f0bb]" : "text-[#9cb0a7]")} />
+        <span className="flex-1 text-left truncate">{label}</span>
+        <ChevronDown className={cn("h-3.5 w-3.5 text-[#73847c] transition-transform", isOpen ? "" : "-rotate-90")} />
+      </button>
+      {isOpen && (
+        <ul className="mt-0.5 ml-[17px] pl-2 border-l border-[#6effca]/15 space-y-0.5">
+          {items.map((item) => (
+            <NavItemLink
+              key={item.id}
+              item={item}
+              pathname={pathname}
+              collapsed={false}
+              readOnlyModules={readOnlyModules}
+              allHrefs={allHrefs}
+              nested
+            />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
 function NavList({ items, pathname, collapsed, readOnlyModules }: NavListProps) {
-  // Build a set of all item href prefixes so a parent can't steal a child's highlight.
   const allHrefs = items.map((i) => i.href);
+
+  // Group contiguous items sharing a `subMenu` label while preserving order.
+  const entries: ({ type: "item"; item: NavItem } | { type: "submenu"; label: string; items: NavItem[] })[] = [];
+  for (const item of items) {
+    const subLabel = NAV_GROUPS[item.id]?.subMenu;
+    if (subLabel) {
+      const last = entries[entries.length - 1];
+      if (last && last.type === "submenu" && last.label === subLabel) {
+        last.items.push(item);
+      } else {
+        entries.push({ type: "submenu", label: subLabel, items: [item] });
+      }
+    } else {
+      entries.push({ type: "item", item });
+    }
+  }
 
   return (
     <ul className="space-y-0.5">
-      {items.map((item) => {
-        const Icon = ICON_MAP[item.icon ?? ""] ?? LayoutDashboard;
-        const exactMatch = pathname === item.href;
-        const prefixMatch =
-          item.href !== "/dashboard" &&
-          pathname.startsWith(item.href + "/") &&
-          // Only match if no deeper sibling item also matches this path.
-          !allHrefs.some(
-            (h) =>
-              h !== item.href &&
-              h.startsWith(item.href + "/") &&
-              pathname.startsWith(h)
-          );
-        const isActive = exactMatch || prefixMatch;
-        const isReadOnly = readOnlyModules.includes(item.id);
-
-        return (
-          <li key={item.id}>
-            <Link
-              href={item.href}
-              title={collapsed ? item.label : undefined}
-              className={cn(
-                "group flex items-center gap-2.5 min-h-[34px] rounded-[6px] border text-[12px] font-medium transition-all duration-150 whitespace-nowrap",
-                collapsed ? "justify-center px-0" : "px-[9px]",
-                isActive
-                  ? "text-[#eafff7] border-[#6effca]/[0.11] bg-gradient-to-r from-[#27c28b]/20 to-[#27c28b]/[0.07] shadow-[inset_2px_0_#4fe0a9,0_7px_22px_rgba(0,0,0,0.1)]"
-                  : "border-transparent text-[#adbbb5] hover:bg-[#8fffd6]/[0.06] hover:border-[#8fffd6]/[0.06] hover:text-white hover:translate-x-[2px]"
-              )}
-            >
-              <Icon
-                className={cn(
-                  "h-[17px] w-[17px] shrink-0 transition-all",
-                  isActive
-                    ? "text-[#65f0bb] drop-shadow-[0_0_5px_rgba(101,240,187,0.35)]"
-                    : "text-[#9cb0a7] group-hover:text-white"
-                )}
-              />
-              {!collapsed && (
-                <>
-                  <span className="flex-1 truncate">{item.label}</span>
-                  {isReadOnly && (
-                    <span
-                      className={cn(
-                        "text-[9px] font-semibold px-1.5 py-0.5 rounded-full shrink-0",
-                        isActive
-                          ? "bg-white/15 text-[#eafff7]"
-                          : "bg-white/5 text-[#8ea198]"
-                      )}
-                    >
-                      View only
-                    </span>
-                  )}
-                  {item.badge && (
-                    <span className="min-w-[18px] h-[18px] rounded-full grid place-items-center bg-[#88423a] text-[#ffd9d5] text-[9px] font-bold px-1 shrink-0">
-                      {item.badge}
-                    </span>
-                  )}
-                </>
-              )}
-            </Link>
-          </li>
-        );
-      })}
+      {entries.map((entry) =>
+        entry.type === "submenu" ? (
+          <SubMenuGroup
+            key={`sub-${entry.label}`}
+            label={entry.label}
+            items={entry.items}
+            pathname={pathname}
+            collapsed={collapsed}
+            readOnlyModules={readOnlyModules}
+            allHrefs={allHrefs}
+          />
+        ) : (
+          <NavItemLink
+            key={entry.item.id}
+            item={entry.item}
+            pathname={pathname}
+            collapsed={collapsed}
+            readOnlyModules={readOnlyModules}
+            allHrefs={allHrefs}
+          />
+        )
+      )}
     </ul>
   );
 }
@@ -183,10 +315,8 @@ function SidebarContent({
   const isAdmin = tenantRole === "owner" || tenantRole === "admin";
   const overviewItem = DEFAULT_NAV[0]!;
   const settingsItem = isAdmin ? DEFAULT_NAV[1] : undefined;
-  const modulesItem = isAdmin ? DEFAULT_NAV[2] : undefined;
   // Grouped module items (keep overview pinned at top & settings pinned at bottom, matching the design)
-  const middleItems = [...navItems, ...(modulesItem ? [modulesItem] : [])];
-  const groups = groupNavItems(middleItems);
+  const groups = groupNavItems(navItems);
 
   function toggleCollapsed() {
     setCollapsed((prev) => {

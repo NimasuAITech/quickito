@@ -6,5 +6,6 @@
 // `@nimasu/qk-*` runtime imports. See also nav-groups.ts for the same pattern.
 export const verticalSettingsTabs: { label: string; href: string }[] = [
   { label: "Company Profile", href: "/dashboard/settings/company" },
+  { label: "E-invoice / GSP", href: "/dashboard/settings/compliance" },
 ];
 

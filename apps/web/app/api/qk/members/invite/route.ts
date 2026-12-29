@@ -3,13 +3,24 @@ import { requireTenantContext } from "@/lib/tenant";
 import { requireSession } from "@/lib/session";
 import { can } from "@nimasu/core-rbac";
 import { withTenant, db, users, memberships } from "@nimasu/db-core";
+import { qkRoleAssignments } from "@nimasu/qk-db";
 import { eq, and } from "drizzle-orm";
 import { auth } from "@nimasu/auth/server";
 import { logAuditEvent } from "@/lib/audit";
 import { withApiGuard } from "@/lib/api-handler";
+import type { QkRole } from "@nimasu/types";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const VALID_INVITE_ROLES = ["admin", "member"] as const;
+const VALID_QK_ROLES: QkRole[] = [
+  "factory_admin",
+  "production_manager",
+  "sales",
+  "purchase",
+  "store_keeper",
+  "quality_inspector",
+  "operator",
+];
 type InviteRole = (typeof VALID_INVITE_ROLES)[number];
 
 export const POST = withApiGuard(async (req: NextRequest) => {
@@ -19,16 +30,29 @@ export const POST = withApiGuard(async (req: NextRequest) => {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const body = (await req.json()) as { email?: string; name?: string; role?: string };
+  const body = (await req.json()) as {
+    email?: string;
+    name?: string;
+    password?: string;
+    role?: string;
+    qkRoles?: string[];
+  };
   const email = body.email?.trim().toLowerCase();
   const name = body.name?.trim();
+  const password = body.password?.trim();
   const role = (body.role ?? "member") as InviteRole;
+  const qkRoles = (body.qkRoles ?? []).filter((r): r is QkRole =>
+    VALID_QK_ROLES.includes(r as QkRole)
+  );
 
   if (!email || !EMAIL_RE.test(email)) {
     return NextResponse.json({ error: "A valid email is required" }, { status: 400 });
   }
   if (!name) {
     return NextResponse.json({ error: "Name is required" }, { status: 400 });
+  }
+  if (password && password.length < 8) {
+    return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 });
   }
   if (!VALID_INVITE_ROLES.includes(role)) {
     return NextResponse.json({ error: "role must be admin or member" }, { status: 400 });
@@ -44,7 +68,6 @@ export const POST = withApiGuard(async (req: NextRequest) => {
     userId = existingUser.id;
     isNewUser = false;
 
-    // Check not already a member of this tenant
     const [existingMembership] = await db
       .select({ id: memberships.id })
       .from(memberships)
@@ -56,10 +79,9 @@ export const POST = withApiGuard(async (req: NextRequest) => {
     }
   } else {
     isNewUser = true;
-    // Create the user via better-auth so credentials are properly hashed
-    const tempPassword = crypto.randomUUID();
+    const initialPassword = password || crypto.randomUUID();
     const signUp = await auth.api.signUpEmail({
-      body: { email, password: tempPassword, name },
+      body: { email, password: initialPassword, name },
     });
     if (!signUp?.user?.id) {
       return NextResponse.json({ error: "Failed to create user account" }, { status: 500 });
@@ -67,8 +89,8 @@ export const POST = withApiGuard(async (req: NextRequest) => {
     userId = signUp.user.id;
   }
 
-  const [newMembership] = await withTenant(tenant.id, async (tx) =>
-    tx
+  const [newMembership] = await withTenant(tenant.id, async (tx) => {
+    const inserted = await tx
       .insert(memberships)
       .values({
         tenantId: tenant.id,
@@ -78,10 +100,24 @@ export const POST = withApiGuard(async (req: NextRequest) => {
         invitedAt: new Date(),
         joinedAt: new Date(),
       })
-      .returning({ id: memberships.id })
-  );
+      .returning({ id: memberships.id });
 
-  // TODO: send invite email via platform-notifications once member-invite template is wired up
+    if (qkRoles.length > 0) {
+      await tx
+        .insert(qkRoleAssignments)
+        .values(
+          qkRoles.map((qkRole) => ({
+            tenantId: tenant.id,
+            userId,
+            qkRole,
+            grantedBy: tenantUser.id,
+          }))
+        )
+        .onConflictDoNothing();
+    }
+
+    return inserted;
+  });
 
   void logAuditEvent({
     tenantId: tenant.id,
@@ -90,9 +126,8 @@ export const POST = withApiGuard(async (req: NextRequest) => {
     moduleId: "platform",
     resourceType: "membership",
     resourceId: newMembership?.id ?? "",
-    metadata: { email, role, isNewUser },
+    metadata: { email, role, qkRoles, isNewUser },
   });
 
   return NextResponse.json({ data: { membershipId: newMembership?.id, userId, isNewUser } }, { status: 201 });
 });
-

@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { can } from "@nimasu/qk-shared";
 import { getEnquiry, replaceEnquiryLines, replaceQuotationLines, approveQuotation, updateQuotationTerms } from "@nimasu/qk-enquiry";
 import { replaceSalesOrderLines, type EditLine } from "@nimasu/qk-sales";
-import { syncSalesOrderDocs } from "@nimasu/qk-billing";
+import { syncSalesOrderDocs, replaceInvoiceLines } from "@nimasu/qk-billing";
 import { listSalesOrders } from "@nimasu/qk-sales";
 import { requireTenantContext } from "./tenant";
 import { requireSession } from "./session";
@@ -14,10 +14,11 @@ async function guard(permission: Parameters<typeof can>[1]) {
   return tenant.id;
 }
 
-export async function saveLines(kind: "enquiry" | "so" | "quote", id: string, lines: EditLine[]): Promise<string | null> {
+export async function saveLines(kind: "enquiry" | "so" | "quote" | "invoice", id: string, lines: EditLine[]): Promise<string | null> {
   try {
     if (kind === "so") await replaceSalesOrderLines(await guard("qk:sales-order:update"), id, lines);
     else if (kind === "quote") await replaceQuotationLines(await guard("qk:quotation:update"), id, lines);
+    else if (kind === "invoice") await replaceInvoiceLines(await guard("qk:invoice:update"), id, lines);
     else await replaceEnquiryLines(await guard("qk:enquiry:update"), id, lines);
     revalidatePath("/dashboard", "layout");
     return null;

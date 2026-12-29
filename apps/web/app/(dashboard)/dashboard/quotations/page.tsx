@@ -11,9 +11,12 @@ export default async function Page() {
   const { qkUser } = await requireSession();
   if (!can(qkUser, "qk:quotation:read"))
     return <div className="max-w-2xl text-sm text-muted-foreground">You don&apos;t have access to quotations.</div>;
-  const quotations = await listQuotations(tenant.id);
+  const [quotations, showTimeline] = await Promise.all([
+    listQuotations(tenant.id),
+    timelineEnabled(tenant.id, tenant.slug),
+  ]);
   return (
-    <TimelineSwitch rows={timelineEnabled(tenant.slug) ? toTimeline(quotations, "/dashboard/quotations") : null}>
+    <TimelineSwitch rows={showTimeline ? toTimeline(quotations, "/dashboard/quotations") : null}>
     <QuotationsView quotations={quotations} canCreate={can(qkUser, "qk:quotation:create")} />
     </TimelineSwitch>
   );

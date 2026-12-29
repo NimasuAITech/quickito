@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useRef, useEffect, useCallback } from "react";
+import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import {
   Menu,
@@ -26,6 +26,15 @@ interface BrandBarProps {
   tenantName?: string;
 }
 
+interface NotificationItem {
+  id: string;
+  category: string;
+  title: string;
+  detail: string;
+  href: string;
+  tone: "warning" | "info";
+}
+
 export function BrandBar({
   navItems,
   userName,
@@ -33,21 +42,53 @@ export function BrandBar({
   tenantName,
 }: BrandBarProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const { setOpen: setMobileNavOpen } = useMobileNav();
   const [cmdOpen, setCmdOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [clearedIds, setClearedIds] = useState<Set<string>>(new Set());
   const [signingOut, setSigningOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const notifRef = useRef<HTMLDivElement>(null);
+
+  const fetchNotifications = useCallback(() => {
+    fetch("/api/qk/notifications")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json?.data?.items) {
+          setNotifications(json.data.items);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
     }
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
+
+  // Re-fetch notifications on navigation (e.g. after approving/finalising) or custom refresh event
+  useEffect(() => {
+    fetchNotifications();
+  }, [pathname, fetchNotifications]);
+
+  useEffect(() => {
+    const onRefresh = () => fetchNotifications();
+    window.addEventListener("qk:notifications-refresh", onRefresh);
+    return () => window.removeEventListener("qk:notifications-refresh", onRefresh);
+  }, [fetchNotifications]);
+
+  const visibleNotifications = notifications.filter((n) => !clearedIds.has(n.id));
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -62,7 +103,7 @@ export function BrandBar({
   return (
     <header className="qk-topbar h-16 flex items-center justify-between px-3 md:px-[18px] gap-3 shrink-0 relative z-20">
       {/* Left: mobile menu + brand lockup */}
-      <div className="flex items-center gap-2.5 shrink-0 md:w-[320px]">
+      <div className="flex items-center gap-2.5 shrink-0">
         <button
           onClick={() => setMobileNavOpen(true)}
           aria-label="Open menu"
@@ -104,11 +145,11 @@ export function BrandBar({
       </button>
 
       {/* Right controls */}
-      <div className="flex items-center justify-end gap-1 md:gap-1.5 md:w-[320px] shrink-0">
+      <div className="flex items-center justify-end gap-2 md:gap-2.5 shrink-0">
         {tenantName && (
           <div className="hidden lg:flex items-center gap-2 rounded-full border border-[#165642]/10 dark:border-emerald-400/20 bg-[#ecf6f2]/80 dark:bg-emerald-500/10 px-3 py-1.5 mr-1 text-[12px] font-semibold text-[#3e4944] dark:text-emerald-100">
             <span className="qk-site-dot h-[7px] w-[7px] rounded-full shrink-0" />
-            <span className="truncate max-w-[9rem]">{tenantName}</span>
+            <span className="truncate max-w-[11rem]">{tenantName}</span>
             <ChevronRight className="h-3 w-3 text-muted-foreground/70 shrink-0" />
           </div>
         )}
@@ -118,20 +159,91 @@ export function BrandBar({
         <button
           type="button"
           aria-label="Help"
-          className="w-[34px] h-[34px] rounded-[7px] hidden sm:grid place-items-center text-[#59645f] dark:text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors"
+          className="w-9 h-9 rounded-lg hidden sm:grid place-items-center text-[#59645f] dark:text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors"
         >
           <HelpCircle className="h-[18px] w-[18px]" />
         </button>
 
-        <button
-          type="button"
-          disabled
-          aria-label="Notifications (coming soon)"
-          className="relative w-[34px] h-[34px] rounded-[7px] hidden sm:grid place-items-center text-[#59645f]/70 dark:text-muted-foreground/60"
-        >
-          <Bell className="h-[18px] w-[18px]" />
-          <span className="absolute w-1.5 h-1.5 rounded-full bg-[#d84f4f] top-[7px] right-[7px] border border-white dark:border-card" />
-        </button>
+        <div className="relative" ref={notifRef}>
+          <button
+            type="button"
+            onClick={() => {
+              const next = !notifOpen;
+              setNotifOpen(next);
+              if (next) fetchNotifications();
+            }}
+            aria-label={`Notifications (${visibleNotifications.length} pending)`}
+            className="relative w-9 h-9 rounded-lg grid place-items-center text-[#59645f] dark:text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors"
+          >
+            <Bell className="h-[18px] w-[18px]" />
+            {visibleNotifications.length > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#d84f4f] text-white text-[9px] font-bold grid place-items-center border border-white dark:border-card">
+                {visibleNotifications.length > 9 ? "9+" : visibleNotifications.length}
+              </span>
+            )}
+          </button>
+
+          {notifOpen && (
+            <div className="absolute right-0 top-full mt-2 w-80 rounded-xl border border-border bg-card shadow-lg z-50 overflow-hidden">
+              <div className="px-3.5 py-2.5 border-b border-border flex items-center justify-between">
+                <span className="text-xs font-bold text-foreground">Action items &amp; approvals</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-semibold text-muted-foreground">
+                    {visibleNotifications.length} pending
+                  </span>
+                  {visibleNotifications.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setClearedIds(new Set(notifications.map((n) => n.id)))}
+                      className="text-[10px] font-semibold text-primary hover:underline"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="max-h-80 overflow-y-auto divide-y divide-border/60">
+                {visibleNotifications.length === 0 ? (
+                  <p className="px-4 py-6 text-center text-xs text-muted-foreground">
+                    All caught up — no pending notifications.
+                  </p>
+                ) : (
+                  visibleNotifications.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setNotifOpen(false);
+                        router.push(item.href);
+                      }}
+                      className="w-full text-left px-3.5 py-2.5 hover:bg-accent/60 transition-colors flex items-start gap-2.5"
+                    >
+                      <span
+                        className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${
+                          item.tone === "warning" ? "bg-amber-500" : "bg-primary"
+                        }`}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                            {item.category}
+                          </span>
+                        </div>
+                        <p className="text-xs font-semibold text-foreground truncate mt-0.5">
+                          {item.title}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          {item.detail}
+                        </p>
+                      </div>
+                      <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0 mt-1" />
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* User menu */}
         <div className="relative" ref={menuRef}>

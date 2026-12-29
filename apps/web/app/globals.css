@@ -271,6 +271,59 @@
   box-shadow: 0 9px 22px rgba(8, 119, 91, 0.25);
 }
 
+/* Crisp editable input contrast in Settings against light/dark backgrounds */
+.qk-settings-scope input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]),
+.qk-settings-scope select,
+.qk-settings-scope textarea {
+  background-color: #ffffff;
+  border-color: #b8cac2;
+  color: #101a17;
+  box-shadow: 0 1px 2px rgba(16, 26, 23, 0.04);
+}
+.qk-settings-scope input:read-only,
+.qk-settings-scope input:disabled,
+.qk-settings-scope select:disabled,
+.qk-settings-scope textarea:read-only,
+.qk-settings-scope textarea:disabled {
+  background-color: #edf2ef;
+  color: #687873;
+  cursor: not-allowed;
+}
+.dark .qk-settings-scope input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]),
+.dark .qk-settings-scope select,
+.dark .qk-settings-scope textarea {
+  background-color: #0e1d17;
+  border-color: rgba(110, 255, 202, 0.2);
+  color: #e6f2ec;
+}
+.dark .qk-settings-scope input:read-only,
+.dark .qk-settings-scope input:disabled,
+.dark .qk-settings-scope select:disabled,
+.dark .qk-settings-scope textarea:read-only,
+.dark .qk-settings-scope textarea:disabled {
+  background-color: #0a1410;
+  color: #7c9389;
+}
+
+@media print {
+  .qk-topbar,
+  .qk-sidebar,
+  .qk-drawer {
+    display: none !important;
+  }
+  .qk-app-canvas,
+  main {
+    background: #ffffff !important;
+    overflow: visible !important;
+    height: auto !important;
+    padding: 0 !important;
+  }
+  .qk-data-card {
+    box-shadow: none !important;
+    border-color: #dfe5e2 !important;
+  }
+}
+
 
 /* Change this one value to resize all rem-based text and spacing. */
 :root { --ui-scale: 1.1; }

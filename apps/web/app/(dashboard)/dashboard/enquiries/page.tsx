@@ -11,13 +11,14 @@ export default async function Page() {
   const { qkUser } = await requireSession();
   if (!can(qkUser, "qk:enquiry:read"))
     return <div className="max-w-2xl text-sm text-muted-foreground">You don&apos;t have access to enquiries.</div>;
-  const [enquiries, metrics, parties] = await Promise.all([
+  const [enquiries, metrics, parties, showTimeline] = await Promise.all([
     listEnquiries(tenant.id),
     getEnquiryMetrics(tenant.id),
     listPartyOptions(tenant.id),
+    timelineEnabled(tenant.id, tenant.slug),
   ]);
   return (
-    <TimelineSwitch rows={timelineEnabled(tenant.slug) ? toTimeline(enquiries, "/dashboard/enquiries") : null}>
+    <TimelineSwitch rows={showTimeline ? toTimeline(enquiries, "/dashboard/enquiries") : null}>
     <EnquiriesView
       enquiries={enquiries}
       metrics={metrics}

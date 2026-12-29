@@ -430,20 +430,66 @@ export async function createDelivery(
 
 export type QkDeliveryStatus = "pending" | "dispatched" | "delivered" | "cancelled";
 
-export async function updateDeliveryStatus(
+export async function getDelivery(tenantId: string, id: string) {
+  return withTenant(tenantId, async (tx) => {
+    const delivery = await tx.query.qkDeliveries.findFirst({
+      where: and(eq(qkDeliveries.tenantId, tenantId), eq(qkDeliveries.id, id)),
+    });
+    if (!delivery) return null;
+    const [party, so, invoice, dispatches] = await Promise.all([
+      delivery.partyId
+        ? tx.query.qkParties.findFirst({ where: eq(qkParties.id, delivery.partyId) })
+        : Promise.resolve(null),
+      delivery.soId
+        ? tx.query.qkSalesOrders.findFirst({ where: eq(qkSalesOrders.id, delivery.soId) })
+        : Promise.resolve(null),
+      delivery.invoiceId
+        ? tx.query.qkInvoices.findFirst({ where: eq(qkInvoices.id, delivery.invoiceId) })
+        : Promise.resolve(null),
+      tx.query.qkDispatches.findMany({
+        where: and(eq(qkDispatches.tenantId, tenantId), eq(qkDispatches.deliveryId, id)),
+        orderBy: desc(qkDispatches.dispatchedAt),
+      }),
+    ]);
+    return { delivery, party: party ?? null, so: so ?? null, invoice: invoice ?? null, dispatches };
+  });
+}
+
+export async function updateDelivery(
   tenantId: string,
   id: string,
-  status: QkDeliveryStatus,
+  input: {
+    status?: QkDeliveryStatus;
+    deliveryDate?: string | Date | null;
+    expectedDeliveryAt?: string | Date | null;
+    deliveryAddress?: string | null;
+    notes?: string | null;
+  },
 ) {
   return withTenant(tenantId, async (tx) => {
+    const set: Record<string, unknown> = { updatedAt: new Date() };
+    if (input.status !== undefined) set.status = input.status;
+    if (input.deliveryDate !== undefined) set.deliveryDate = toDate(input.deliveryDate) ?? new Date();
+    if (input.expectedDeliveryAt !== undefined) set.expectedDeliveryAt = toDate(input.expectedDeliveryAt);
+    if (input.deliveryAddress !== undefined) set.deliveryAddress = input.deliveryAddress?.trim() || null;
+    if (input.notes !== undefined) set.notes = input.notes?.trim() || null;
+
     const [updated] = await tx
       .update(qkDeliveries)
-      .set({ status, updatedAt: new Date() })
+      .set(set)
       .where(and(eq(qkDeliveries.tenantId, tenantId), eq(qkDeliveries.id, id)))
       .returning();
     if (!updated) throw new Error("Delivery not found");
     return updated;
   });
+}
+
+export async function updateDeliveryStatus(
+  tenantId: string,
+  id: string,
+  status: QkDeliveryStatus,
+) {
+  return updateDelivery(tenantId, id, { status });
 }
 
 // ── Dispatch queries & mutations ──────────────────────────────────────────────
@@ -524,6 +570,61 @@ export async function createDispatch(
     }
 
     return dispatch;
+  });
+}
+
+export async function getDispatch(tenantId: string, id: string) {
+  return withTenant(tenantId, async (tx) => {
+    const dispatch = await tx.query.qkDispatches.findFirst({
+      where: and(eq(qkDispatches.tenantId, tenantId), eq(qkDispatches.id, id)),
+    });
+    if (!dispatch) return null;
+    const delivery = dispatch.deliveryId
+      ? await tx.query.qkDeliveries.findFirst({ where: eq(qkDeliveries.id, dispatch.deliveryId) })
+      : null;
+    const party = delivery?.partyId
+      ? await tx.query.qkParties.findFirst({ where: eq(qkParties.id, delivery.partyId) })
+      : null;
+    return { dispatch, delivery: delivery ?? null, party: party ?? null };
+  });
+}
+
+export async function updateDispatch(
+  tenantId: string,
+  id: string,
+  input: {
+    vehicleNo?: string | null;
+    lrNo?: string | null;
+    transporterName?: string | null;
+    estimatedArrivalAt?: string | Date | null;
+    actualArrivalAt?: string | Date | null;
+    notes?: string | null;
+  },
+) {
+  return withTenant(tenantId, async (tx) => {
+    const set: Record<string, unknown> = { updatedAt: new Date() };
+    if (input.vehicleNo !== undefined) set.vehicleNo = input.vehicleNo?.trim() || null;
+    if (input.lrNo !== undefined) set.lrNo = input.lrNo?.trim() || null;
+    if (input.transporterName !== undefined) set.transporterName = input.transporterName?.trim() || null;
+    if (input.estimatedArrivalAt !== undefined) set.estimatedArrivalAt = toDate(input.estimatedArrivalAt);
+    if (input.actualArrivalAt !== undefined) set.actualArrivalAt = toDate(input.actualArrivalAt);
+    if (input.notes !== undefined) set.notes = input.notes?.trim() || null;
+
+    const [updated] = await tx
+      .update(qkDispatches)
+      .set(set)
+      .where(and(eq(qkDispatches.tenantId, tenantId), eq(qkDispatches.id, id)))
+      .returning();
+    if (!updated) throw new Error("Dispatch not found");
+
+    if (input.actualArrivalAt && updated.deliveryId) {
+      await tx
+        .update(qkDeliveries)
+        .set({ status: "delivered", updatedAt: new Date() })
+        .where(and(eq(qkDeliveries.tenantId, tenantId), eq(qkDeliveries.id, updated.deliveryId)));
+    }
+
+    return updated;
   });
 }
 
@@ -658,4 +759,63 @@ export async function getInvoiceRef(tenantId: string, id: string) {
   const invoice = await withTenant(tenantId, (tx) => tx.query.qkInvoices.findFirst({ where: and(eq(qkInvoices.tenantId, tenantId), eq(qkInvoices.id, id)) }));
   if (!invoice) throw new Error("Invoice not found");
   return { soId: invoice.soId, partyId: invoice.partyId };
+}
+
+export async function replaceInvoiceLines(
+  tenantId: string,
+  id: string,
+  input: InvoiceLineInput[],
+) {
+  const lines = (input ?? []).filter((it) => it.description?.trim());
+  if (lines.length === 0) throw new Error("At least one line item is required");
+  return withTenant(tenantId, async (tx) => {
+    const invoice = await tx.query.qkInvoices.findFirst({
+      where: and(eq(qkInvoices.tenantId, tenantId), eq(qkInvoices.id, id)),
+    });
+    if (!invoice) throw new Error("Invoice not found");
+    if (invoice.status !== "draft") {
+      throw new Error("Only draft invoices can be edited");
+    }
+
+    const interState = Number(invoice.igstTotal) > 0;
+    const totals = computeInvoiceTotals(lines, interState);
+
+    await tx.delete(qkInvoiceItems).where(eq(qkInvoiceItems.invoiceId, id));
+    await tx.insert(qkInvoiceItems).values(
+      lines.map((it, i) => {
+        const d = totals.lineDetails[i]!;
+        return {
+          tenantId,
+          invoiceId: id,
+          soItemId: it.soItemId ?? null,
+          description: it.description.trim(),
+          hsn: it.hsn ?? null,
+          qty: toNumeric(it.qty, "1"),
+          uom: it.uom ?? null,
+          rate: toNumeric(it.rate, "0"),
+          taxRate: toNumeric(it.taxRate, "0"),
+          cgst: String(d.cgst),
+          sgst: String(d.sgst),
+          igst: String(d.igst),
+          lineTotal: String(d.lineTotal),
+          position: i,
+        };
+      }),
+    );
+
+    const [updated] = await tx
+      .update(qkInvoices)
+      .set({
+        subtotal: String(totals.subtotal),
+        taxTotal: String(totals.taxTotal),
+        cgstTotal: String(totals.cgstTotal),
+        sgstTotal: String(totals.sgstTotal),
+        igstTotal: String(totals.igstTotal),
+        grandTotal: String(totals.grandTotal),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(qkInvoices.tenantId, tenantId), eq(qkInvoices.id, id)))
+      .returning();
+    return updated;
+  });
 }

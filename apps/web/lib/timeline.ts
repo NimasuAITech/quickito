@@ -1,7 +1,21 @@
+import { hasFeature } from "@nimasu/platform-feature-flags";
+import type { FeatureFlag } from "@nimasu/types";
+
 export interface TimelineRow { id: string; label: string; sub: string; status: string; start: number; end: number; href: string | null }
 
-/** FEATURE_TIMELINE = "all", or a comma-separated list of tenant slugs. Unset = off. */
-export function timelineEnabled(slug: string) {
+export const TIMELINE_FEATURE_FLAG = "has_timelines" as FeatureFlag;
+
+/**
+ * Checks per-tenant platform feature flag (`has_timelines` via
+ * @nimasu/platform-feature-flags: tenant override → plan → definition),
+ * falling back to `FEATURE_TIMELINE` env var ("all" or comma-separated slugs).
+ */
+export async function timelineEnabled(tenantId: string, slug: string): Promise<boolean> {
+  try {
+    if (await hasFeature(tenantId, TIMELINE_FEATURE_FLAG)) return true;
+  } catch {
+    // Fall back to env var if platform flag store/Redis is unavailable
+  }
   const flag = process.env["FEATURE_TIMELINE"] ?? "";
   return flag === "all" || flag.split(",").map((s) => s.trim()).includes(slug);
 }

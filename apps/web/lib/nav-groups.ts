@@ -8,6 +8,7 @@ import type { NavItem } from "@nimasu/types";
 
 export type NavSection =
   | "COMMERCIAL"
+  | "BILLING_DISPATCH"
   | "ENGINEERING_SUPPLY"
   | "PRODUCTION_CONTROL"
   | "OPERATIONS_INTELLIGENCE";
@@ -15,6 +16,7 @@ export type NavSection =
 // Display order of the sections top-to-bottom in the sidebar.
 const SECTION_ORDER: NavSection[] = [
   "COMMERCIAL",
+  "BILLING_DISPATCH",
   "ENGINEERING_SUPPLY",
   "PRODUCTION_CONTROL",
   "OPERATIONS_INTELLIGENCE",
@@ -22,17 +24,22 @@ const SECTION_ORDER: NavSection[] = [
 
 export const NAV_SECTION_LABELS: Record<NavSection, string> = {
   COMMERCIAL: "Commercial",
+  BILLING_DISPATCH: "Billing & Dispatch",
   ENGINEERING_SUPPLY: "Engineering & Supply",
   PRODUCTION_CONTROL: "Production & Control",
   OPERATIONS_INTELLIGENCE: "Operations & Intelligence",
 };
 
-export const NAV_GROUPS: Record<string, { section: NavSection; order: number }> = {
+export const NAV_GROUPS: Record<string, { section: NavSection; order: number; subMenu?: string }> = {
   // Commercial
   enquiries: { section: "COMMERCIAL", order: 1 },
   quotations: { section: "COMMERCIAL", order: 2 },
   followups: { section: "COMMERCIAL", order: 3 },
   "sales-orders": { section: "COMMERCIAL", order: 4 },
+  // Billing & Dispatch
+  invoices: { section: "BILLING_DISPATCH", order: 1 },
+  deliveries: { section: "BILLING_DISPATCH", order: 2 },
+  dispatches: { section: "BILLING_DISPATCH", order: 3 },
   // Engineering & Supply
   bom: { section: "ENGINEERING_SUPPLY", order: 1 },
   processes: { section: "ENGINEERING_SUPPLY", order: 2 },

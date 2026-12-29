@@ -8,12 +8,15 @@ import { saveLines, enquiryLines } from "../lib/line-actions";
 const LABELS = { description: "Description", qty: "Qty", uom: "Unit", rate: "Rate", discountPct: "Disc %", taxRate: "Tax %" } as const;
 const BOX = "rounded border border-border bg-background px-2 py-1 text-sm";
 
-export function LineEditor({ kind, id, initial, enquiries = [] }: { kind: "enquiry" | "so" | "quote"; id: string; initial: EditLine[]; enquiries?: { id: string; label: string }[] }) {
+export function LineEditor({ kind, id, initial, enquiries = [] }: { kind: "enquiry" | "so" | "quote" | "invoice"; id: string; initial: EditLine[]; enquiries?: { id: string; label: string }[] }) {
   const [lines, setLines] = useState(initial);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
-  const keys = (Object.keys(LABELS) as (keyof typeof LABELS)[]).filter((k) => kind === "so" || (kind === "quote" ? k !== "discountPct" : ["description", "qty", "uom"].includes(k)));
+  const keys = (Object.keys(LABELS) as (keyof typeof LABELS)[]).filter((k) =>
+    kind === "so" ||
+    ((kind === "quote" || kind === "invoice") ? k !== "discountPct" : ["description", "qty", "uom"].includes(k))
+  );
   const blank: EditLine = { description: "", qty: "1", uom: "", rate: "0", taxRate: "0", discountPct: "0" };
   const net = lines.reduce((s, l) => s + Number(l.qty) * Number(l.rate) * (1 - Number(l.discountPct) / 100) * (1 + Number(l.taxRate) / 100), 0);
 

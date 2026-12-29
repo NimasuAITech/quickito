@@ -15,5 +15,13 @@ export function TermsEditor({ id, initial }: { id: string; initial: string }) {
 }
 
 export function SyncButton() {
-  return <button className="mb-4 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground" onClick={() => syncAllOrders()}>Sync from sales orders</button>;
+  return (
+    <button
+      type="button"
+      className="h-9 px-3 rounded-lg border border-border bg-card text-xs font-semibold text-foreground hover:bg-accent transition-colors"
+      onClick={() => syncAllOrders()}
+    >
+      Sync from sales orders
+    </button>
+  );
 }

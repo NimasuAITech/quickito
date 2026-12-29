@@ -54,8 +54,8 @@ export default function SettingsLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="p-8">
-      <h1 className="text-2xl font-semibold text-foreground mb-6">Settings</h1>
+    <div className="qk-settings-scope p-4 md:p-6 max-w-5xl">
+      <h1 className="text-2xl font-extrabold tracking-tight text-foreground mb-5">Settings</h1>
       <SettingsTabs />
       {children}
     </div>
