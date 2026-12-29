@@ -81,15 +81,21 @@ export async function newCustomer(kind: "quote" | "so" | "inv", name: string) {
   return addCustomer(tenantId, name.trim());
 }
 
-export async function createShipment(kind: "delivery" | "dispatch", h: Record<string, string>): Promise<string | null> {
+export async function createShipment(
+  kind: "delivery" | "dispatch",
+  h: Record<string, string>,
+  deliveryIds?: string[]
+): Promise<string | null> {
   try {
     const { tenantId, userId } = await context("qk:dispatch:create");
-    if (!h["sourceId"]) throw new Error(kind === "delivery" ? "Choose an invoice" : "Choose a delivery");
     if (kind === "delivery") {
+      if (!h["sourceId"]) throw new Error("Choose an invoice");
       const ref = await getInvoiceRef(tenantId, h["sourceId"]);
       await createDelivery(tenantId, userId, { invoiceId: h["sourceId"], soId: ref.soId, partyId: ref.partyId, deliveryDate: h["date"] || null, notes: h["notes"] || null });
     } else {
-      await createDispatch(tenantId, userId, { deliveryId: h["sourceId"], vehicleNo: h["vehicleNo"] || null, lrNo: h["lrNo"] || null, transporterName: h["transporterName"] || null, estimatedArrivalAt: h["date"] || null });
+      const ids = (deliveryIds && deliveryIds.length > 0) ? deliveryIds : (h["sourceId"] ? [h["sourceId"]] : []);
+      if (ids.length === 0) throw new Error("Choose at least one delivery");
+      await createDispatch(tenantId, userId, { deliveryIds: ids, vehicleNo: h["vehicleNo"] || null, lrNo: h["lrNo"] || null, transporterName: h["transporterName"] || null, estimatedArrivalAt: h["date"] || null });
     }
     return null;
   } catch (e) {

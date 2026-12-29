@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { Shield, User, Loader2, Plus, X, Pencil, Check } from "lucide-react";
+import { Shield, User, Loader2, Plus, X, Pencil, Check, KeyRound, Copy, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -97,6 +97,8 @@ export function MembersClient({
   const [inviteQkRoles, setInviteQkRoles] = useState<string[]>([]);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
+  const [createdCreds, setCreatedCreds] = useState<{ email: string; password: string } | null>(null);
+  const [copied, setCopied] = useState(false);
 
   // Edit user state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -163,10 +165,17 @@ export function MembersClient({
             qkRoles: inviteQkRoles,
           }),
         });
-        const json = (await res.json()) as { error?: string };
+        const json = (await res.json()) as {
+          error?: string;
+          data?: { temporaryPassword?: string | null };
+        };
         if (!res.ok) {
-          setInviteError(json.error ?? "Failed to create/invite member");
+          setInviteError(json.error ?? "Failed to add user");
           return;
+        }
+        if (json.data?.temporaryPassword) {
+          setCreatedCreds({ email: inviteEmail.trim(), password: json.data.temporaryPassword });
+          setCopied(false);
         }
         setShowInvite(false);
         setInviteEmail("");
@@ -176,7 +185,7 @@ export function MembersClient({
         setInviteQkRoles([]);
         router.refresh();
       } catch {
-        setInviteError("Failed to create/invite member");
+        setInviteError("Failed to add user");
       } finally {
         setInviting(false);
       }
@@ -235,6 +244,27 @@ export function MembersClient({
     return true;
   };
 
+  async function handleDelete(row: Row) {
+    if (!confirm(`Remove ${row.name || row.email} from this organisation?`)) return;
+    setUpdating(row.membershipId);
+    try {
+      const res = await fetch(`/api/qk/members/${row.membershipId}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const json = (await res.json()) as { error?: string };
+        alert(json.error ?? "Failed to remove user");
+        return;
+      }
+      setRows((prev) => prev.filter((r) => r.membershipId !== row.membershipId));
+      router.refresh();
+    } catch {
+      alert("Failed to remove user");
+    } finally {
+      setUpdating(null);
+    }
+  }
+
   return (
     <div className="max-w-4xl">
       <div className="flex items-center justify-between mb-6">
@@ -250,17 +280,51 @@ export function MembersClient({
             className="qk-btn-primary inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium"
           >
             {showInvite ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-            {showInvite ? "Cancel" : "Add / invite user"}
+            {showInvite ? "Cancel" : "Add user"}
           </button>
         )}
       </div>
+
+      {createdCreds && (
+        <div className="mb-5 rounded-xl border border-emerald-300 bg-emerald-50 dark:border-emerald-500/40 dark:bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs space-y-1">
+            <p className="font-bold text-emerald-900 dark:text-emerald-200">
+              User added · Share this temporary password (user will be required to change it on first login)
+            </p>
+            <p className="text-emerald-800 dark:text-emerald-300">
+              Email: <span className="font-mono font-semibold">{createdCreds.email}</span> · Password:{" "}
+              <span className="font-mono font-semibold">{createdCreds.password}</span>
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard.writeText(createdCreds.password);
+                setCopied(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-400 bg-white dark:bg-card text-xs font-semibold text-emerald-800 dark:text-emerald-200"
+            >
+              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? "Copied" : "Copy password"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreatedCreds(null)}
+              className="p-1 text-emerald-700 hover:opacity-70"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {showInvite && (
         <form
           onSubmit={handleInvite}
           className="qk-data-card p-5 mb-5 flex flex-col gap-4"
         >
-          <p className="text-sm font-semibold text-foreground">Create or invite a user</p>
+          <p className="text-sm font-semibold text-foreground">Add a new user</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
               type="text"
@@ -278,13 +342,30 @@ export function MembersClient({
               required
               className="border border-border bg-background text-foreground rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
             />
-            <input
-              type="password"
-              placeholder="Initial password (optional, min 8 chars)"
-              value={invitePassword}
-              onChange={(e) => setInvitePassword(e.target.value)}
-              className="border border-border bg-background text-foreground rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-            />
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                placeholder="Temporary password (auto-generated if blank)"
+                value={invitePassword}
+                onChange={(e) => setInvitePassword(e.target.value)}
+                className="flex-1 border border-border bg-background text-foreground rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$";
+                  let out = "";
+                  for (let i = 0; i < 12; i++) {
+                    out += chars[Math.floor(Math.random() * chars.length)];
+                  }
+                  setInvitePassword(out);
+                }}
+                title="Generate temporary password"
+                className="inline-flex items-center gap-1 h-9 px-2.5 rounded-lg border border-border bg-background text-xs font-semibold hover:bg-accent shrink-0"
+              >
+                <KeyRound className="h-3.5 w-3.5" /> Generate
+              </button>
+            </div>
             <select
               value={inviteRole}
               onChange={(e) => setInviteRole(e.target.value as "admin" | "member")}
@@ -307,7 +388,7 @@ export function MembersClient({
               className="qk-btn-primary inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
             >
               {inviting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              Create &amp; add user
+              Add user
             </button>
           </div>
           {inviteError && <p className="text-xs text-destructive">{inviteError}</p>}
@@ -386,14 +467,27 @@ export function MembersClient({
                         </span>
                       )}
                       {isAdmin && (
-                        <button
-                          type="button"
-                          onClick={() => (isEditing ? setEditingId(null) : startEdit(row))}
-                          title="Edit user details & roles"
-                          className="h-8 w-8 rounded-lg border border-border bg-background grid place-items-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-                        >
-                          {isEditing ? <X className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => (isEditing ? setEditingId(null) : startEdit(row))}
+                            title="Edit user details & roles"
+                            className="h-8 w-8 rounded-lg border border-border bg-background grid place-items-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+                          >
+                            {isEditing ? <X className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
+                          </button>
+                          {canEditRole(row) && (
+                            <button
+                              type="button"
+                              disabled={isUpdating}
+                              onClick={() => handleDelete(row)}
+                              title="Delete user"
+                              className="h-8 w-8 rounded-lg border border-border bg-background grid place-items-center text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors disabled:opacity-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>

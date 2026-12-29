@@ -6,6 +6,7 @@ import { eq, and, ne } from "drizzle-orm";
 import { invalidateTenantCache } from "@nimasu/core-tenant";
 import { logAuditEvent } from "@/lib/audit";
 import { withApiGuard } from "@/lib/api-handler";
+import { SUPPORTED_CURRENCIES } from "@/lib/currency";
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -19,14 +20,25 @@ export const PATCH = withApiGuard(async (req: NextRequest) => {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const body = (await req.json()) as { name?: string; slug?: string };
+  const body = (await req.json()) as {
+    name?: string;
+    slug?: string;
+    currency?: string;
+    country?: string;
+  };
   const name = body.name?.trim();
   const nextSlug = body.slug?.trim().toLowerCase();
+  const nextCurrency = body.currency?.trim().toUpperCase();
+  const nextCountry = body.country?.trim().toUpperCase();
+
   if (!name || name.length < 2) {
     return NextResponse.json(
       { error: "Organisation name must be at least 2 characters" },
       { status: 400 }
     );
+  }
+  if (nextCurrency && !SUPPORTED_CURRENCIES[nextCurrency]) {
+    return NextResponse.json({ error: "Unsupported currency" }, { status: 400 });
   }
   if (nextSlug !== undefined) {
     if (!nextSlug || !SLUG_RE.test(nextSlug)) {
@@ -47,11 +59,20 @@ export const PATCH = withApiGuard(async (req: NextRequest) => {
     }
   }
 
+  const existingRow = await db.query.tenants.findFirst({ where: eq(tenants.id, tenant.id) });
+  const currentMeta = (existingRow?.metadata ?? {}) as Record<string, unknown>;
+  const updatedMeta = {
+    ...currentMeta,
+    ...(nextCurrency ? { currency: nextCurrency } : {}),
+    ...(nextCountry ? { country: nextCountry } : {}),
+  };
+
   await db
     .update(tenants)
     .set({
       name,
       ...(nextSlug && nextSlug !== tenant.slug ? { slug: nextSlug } : {}),
+      metadata: updatedMeta,
       updatedAt: new Date(),
     })
     .where(eq(tenants.id, tenant.id));

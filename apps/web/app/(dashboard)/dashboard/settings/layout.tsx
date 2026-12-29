@@ -14,6 +14,7 @@ const BASE_TABS = [
 
 const TRAILING_TABS = [
   { label: "Members", href: "/dashboard/settings/members" },
+  { label: "Billing & Plan", href: "/dashboard/settings/billing" },
   { label: "Audit Logs", href: "/dashboard/settings/audit" },
   { label: "Usage", href: "/dashboard/settings/usage" },
 ];

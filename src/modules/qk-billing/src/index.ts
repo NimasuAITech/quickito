@@ -5,6 +5,7 @@ import {
   qkInvoiceItems,
   qkDeliveries,
   qkDispatches,
+  qkDispatchDeliveries,
   qkDeliveryNotes,
   qkSalesOrders,
   qkSoItems,
@@ -436,7 +437,7 @@ export async function getDelivery(tenantId: string, id: string) {
       where: and(eq(qkDeliveries.tenantId, tenantId), eq(qkDeliveries.id, id)),
     });
     if (!delivery) return null;
-    const [party, so, invoice, dispatches] = await Promise.all([
+    const [party, so, invoice, directDispatches, joinedLinks] = await Promise.all([
       delivery.partyId
         ? tx.query.qkParties.findFirst({ where: eq(qkParties.id, delivery.partyId) })
         : Promise.resolve(null),
@@ -450,7 +451,21 @@ export async function getDelivery(tenantId: string, id: string) {
         where: and(eq(qkDispatches.tenantId, tenantId), eq(qkDispatches.deliveryId, id)),
         orderBy: desc(qkDispatches.dispatchedAt),
       }),
+      tx
+        .select({ dispatchId: qkDispatchDeliveries.dispatchId })
+        .from(qkDispatchDeliveries)
+        .where(and(eq(qkDispatchDeliveries.tenantId, tenantId), eq(qkDispatchDeliveries.deliveryId, id))),
     ]);
+    const extraIds = joinedLinks
+      .map((l: { dispatchId: string }) => l.dispatchId)
+      .filter((did: string) => !directDispatches.some((d: { id: string }) => d.id === did));
+    const extraDispatches = extraIds.length
+      ? await tx.query.qkDispatches.findMany({
+          where: and(eq(qkDispatches.tenantId, tenantId), inArray(qkDispatches.id, extraIds)),
+          orderBy: desc(qkDispatches.dispatchedAt),
+        })
+      : [];
+    const dispatches = [...directDispatches, ...extraDispatches];
     return { delivery, party: party ?? null, so: so ?? null, invoice: invoice ?? null, dispatches };
   });
 }
@@ -508,27 +523,53 @@ export interface DispatchRow {
 
 export async function listDispatches(tenantId: string): Promise<DispatchRow[]> {
   return withTenant(tenantId, async (tx) => {
-    return tx
-      .select({
-        id: qkDispatches.id,
-        dispatchNo: qkDispatches.dispatchNo,
-        vehicleNo: qkDispatches.vehicleNo,
-        lrNo: qkDispatches.lrNo,
-        transporterName: qkDispatches.transporterName,
-        dispatchedAt: qkDispatches.dispatchedAt,
-        estimatedArrivalAt: qkDispatches.estimatedArrivalAt,
-        actualArrivalAt: qkDispatches.actualArrivalAt,
-        deliveryNo: qkDeliveries.deliveryNo,
-      })
-      .from(qkDispatches)
-      .leftJoin(qkDeliveries, eq(qkDeliveries.id, qkDispatches.deliveryId))
-      .where(eq(qkDispatches.tenantId, tenantId))
-      .orderBy(desc(qkDispatches.dispatchedAt));
+    const [rows, links] = await Promise.all([
+      tx
+        .select({
+          id: qkDispatches.id,
+          dispatchNo: qkDispatches.dispatchNo,
+          vehicleNo: qkDispatches.vehicleNo,
+          lrNo: qkDispatches.lrNo,
+          transporterName: qkDispatches.transporterName,
+          dispatchedAt: qkDispatches.dispatchedAt,
+          estimatedArrivalAt: qkDispatches.estimatedArrivalAt,
+          actualArrivalAt: qkDispatches.actualArrivalAt,
+          deliveryNo: qkDeliveries.deliveryNo,
+        })
+        .from(qkDispatches)
+        .leftJoin(qkDeliveries, eq(qkDeliveries.id, qkDispatches.deliveryId))
+        .where(eq(qkDispatches.tenantId, tenantId))
+        .orderBy(desc(qkDispatches.dispatchedAt)),
+      tx
+        .select({
+          dispatchId: qkDispatchDeliveries.dispatchId,
+          deliveryNo: qkDeliveries.deliveryNo,
+        })
+        .from(qkDispatchDeliveries)
+        .innerJoin(qkDeliveries, eq(qkDeliveries.id, qkDispatchDeliveries.deliveryId))
+        .where(eq(qkDispatchDeliveries.tenantId, tenantId)),
+    ]);
+
+    const byDispatch = new Map<string, string[]>();
+    for (const l of links as { dispatchId: string; deliveryNo: string }[]) {
+      const list = byDispatch.get(l.dispatchId) ?? [];
+      if (!list.includes(l.deliveryNo)) list.push(l.deliveryNo);
+      byDispatch.set(l.dispatchId, list);
+    }
+
+    return (rows as DispatchRow[]).map((r) => {
+      const multi = byDispatch.get(r.id);
+      if (multi && multi.length > 0) {
+        return { ...r, deliveryNo: multi.join(", ") };
+      }
+      return r;
+    });
   });
 }
 
 export interface CreateDispatchInput {
   deliveryId?: string | null;
+  deliveryIds?: string[];
   vehicleNo?: string | null;
   lrNo?: string | null;
   transporterName?: string | null;
@@ -542,6 +583,13 @@ export async function createDispatch(
   createdBy: string,
   input: CreateDispatchInput,
 ) {
+  const deliveryIds = Array.from(
+    new Set([
+      ...(input.deliveryIds ?? []),
+      ...(input.deliveryId ? [input.deliveryId] : []),
+    ].filter(Boolean))
+  );
+
   return withTenant(tenantId, async (tx) => {
     const dispatchNo = await nextDocNo(tx, tenantId, "DSP", qkDispatches.dispatchNo, qkDispatches);
     const [dispatch] = await tx
@@ -549,7 +597,7 @@ export async function createDispatch(
       .values({
         tenantId,
         dispatchNo,
-        deliveryId: input.deliveryId ?? null,
+        deliveryId: deliveryIds[0] ?? null,
         vehicleNo: input.vehicleNo ?? null,
         lrNo: input.lrNo ?? null,
         transporterName: input.transporterName ?? null,
@@ -561,12 +609,22 @@ export async function createDispatch(
       .returning();
     if (!dispatch) throw new Error("Failed to create dispatch");
 
-    // Advance linked delivery to dispatched.
-    if (input.deliveryId) {
+    if (deliveryIds.length > 0) {
+      await tx
+        .insert(qkDispatchDeliveries)
+        .values(
+          deliveryIds.map((deliveryId) => ({
+            tenantId,
+            dispatchId: dispatch.id,
+            deliveryId,
+          }))
+        )
+        .onConflictDoNothing();
+
       await tx
         .update(qkDeliveries)
         .set({ status: "dispatched", updatedAt: new Date() })
-        .where(and(eq(qkDeliveries.tenantId, tenantId), eq(qkDeliveries.id, input.deliveryId)));
+        .where(and(eq(qkDeliveries.tenantId, tenantId), inArray(qkDeliveries.id, deliveryIds)));
     }
 
     return dispatch;
@@ -579,13 +637,43 @@ export async function getDispatch(tenantId: string, id: string) {
       where: and(eq(qkDispatches.tenantId, tenantId), eq(qkDispatches.id, id)),
     });
     if (!dispatch) return null;
-    const delivery = dispatch.deliveryId
-      ? await tx.query.qkDeliveries.findFirst({ where: eq(qkDeliveries.id, dispatch.deliveryId) })
-      : null;
-    const party = delivery?.partyId
-      ? await tx.query.qkParties.findFirst({ where: eq(qkParties.id, delivery.partyId) })
-      : null;
-    return { dispatch, delivery: delivery ?? null, party: party ?? null };
+
+    const joined = await tx
+      .select({
+        id: qkDeliveries.id,
+        deliveryNo: qkDeliveries.deliveryNo,
+        status: qkDeliveries.status,
+        partyId: qkDeliveries.partyId,
+        partyName: qkParties.name,
+      })
+      .from(qkDispatchDeliveries)
+      .innerJoin(qkDeliveries, eq(qkDeliveries.id, qkDispatchDeliveries.deliveryId))
+      .leftJoin(qkParties, eq(qkParties.id, qkDeliveries.partyId))
+      .where(and(eq(qkDispatchDeliveries.tenantId, tenantId), eq(qkDispatchDeliveries.dispatchId, id)));
+
+    let deliveries = joined as { id: string; deliveryNo: string; status: string; partyId: string | null; partyName: string | null }[];
+    if (deliveries.length === 0 && dispatch.deliveryId) {
+      const legacy = await tx
+        .select({
+          id: qkDeliveries.id,
+          deliveryNo: qkDeliveries.deliveryNo,
+          status: qkDeliveries.status,
+          partyId: qkDeliveries.partyId,
+          partyName: qkParties.name,
+        })
+        .from(qkDeliveries)
+        .leftJoin(qkParties, eq(qkParties.id, qkDeliveries.partyId))
+        .where(eq(qkDeliveries.id, dispatch.deliveryId));
+      deliveries = legacy;
+    }
+
+    const partyName = Array.from(new Set(deliveries.map((d) => d.partyName).filter(Boolean))).join(", ");
+    return {
+      dispatch,
+      deliveries,
+      delivery: deliveries[0] ?? null,
+      party: partyName ? { name: partyName } : null,
+    };
   });
 }
 
@@ -593,6 +681,7 @@ export async function updateDispatch(
   tenantId: string,
   id: string,
   input: {
+    deliveryIds?: string[];
     vehicleNo?: string | null;
     lrNo?: string | null;
     transporterName?: string | null;
@@ -609,6 +698,9 @@ export async function updateDispatch(
     if (input.estimatedArrivalAt !== undefined) set.estimatedArrivalAt = toDate(input.estimatedArrivalAt);
     if (input.actualArrivalAt !== undefined) set.actualArrivalAt = toDate(input.actualArrivalAt);
     if (input.notes !== undefined) set.notes = input.notes?.trim() || null;
+    if (input.deliveryIds !== undefined) {
+      set.deliveryId = input.deliveryIds[0] ?? null;
+    }
 
     const [updated] = await tx
       .update(qkDispatches)
@@ -617,11 +709,42 @@ export async function updateDispatch(
       .returning();
     if (!updated) throw new Error("Dispatch not found");
 
-    if (input.actualArrivalAt && updated.deliveryId) {
+    if (input.deliveryIds !== undefined) {
+      const uniqueIds = Array.from(new Set(input.deliveryIds.filter(Boolean)));
       await tx
-        .update(qkDeliveries)
-        .set({ status: "delivered", updatedAt: new Date() })
-        .where(and(eq(qkDeliveries.tenantId, tenantId), eq(qkDeliveries.id, updated.deliveryId)));
+        .delete(qkDispatchDeliveries)
+        .where(and(eq(qkDispatchDeliveries.tenantId, tenantId), eq(qkDispatchDeliveries.dispatchId, id)));
+      if (uniqueIds.length > 0) {
+        await tx
+          .insert(qkDispatchDeliveries)
+          .values(uniqueIds.map((deliveryId) => ({ tenantId, dispatchId: id, deliveryId })))
+          .onConflictDoNothing();
+        if (!updated.actualArrivalAt) {
+          await tx
+            .update(qkDeliveries)
+            .set({ status: "dispatched", updatedAt: new Date() })
+            .where(and(eq(qkDeliveries.tenantId, tenantId), inArray(qkDeliveries.id, uniqueIds)));
+        }
+      }
+    }
+
+    if (input.actualArrivalAt) {
+      const linked = await tx
+        .select({ deliveryId: qkDispatchDeliveries.deliveryId })
+        .from(qkDispatchDeliveries)
+        .where(and(eq(qkDispatchDeliveries.tenantId, tenantId), eq(qkDispatchDeliveries.dispatchId, id)));
+      const allDeliveryIds = Array.from(
+        new Set([
+          ...linked.map((l: { deliveryId: string }) => l.deliveryId),
+          ...(updated.deliveryId ? [updated.deliveryId] : []),
+        ].filter(Boolean))
+      );
+      if (allDeliveryIds.length > 0) {
+        await tx
+          .update(qkDeliveries)
+          .set({ status: "delivered", updatedAt: new Date() })
+          .where(and(eq(qkDeliveries.tenantId, tenantId), inArray(qkDeliveries.id, allDeliveryIds)));
+      }
     }
 
     return updated;

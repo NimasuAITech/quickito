@@ -315,7 +315,7 @@ function SidebarContent({
   const isAdmin = tenantRole === "owner" || tenantRole === "admin";
   const overviewItem = DEFAULT_NAV[0]!;
   const settingsItem = isAdmin ? DEFAULT_NAV[1] : undefined;
-  // Grouped module items (keep overview pinned at top & settings pinned at bottom, matching the design)
+  // Grouped module items (keep overview pinned at top & settings pinned at bottom)
   const groups = groupNavItems(navItems);
 
   function toggleCollapsed() {

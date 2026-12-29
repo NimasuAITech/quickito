@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireTenantContext } from "@/lib/tenant";
 import { requireSession } from "@/lib/session";
-import { can } from "@nimasu/qk-shared";
+import { can, getCompanyProfile } from "@nimasu/qk-shared";
 import { getInvoice } from "@nimasu/qk-billing";
 import { getEinvoiceLog, getComplianceStatus } from "@nimasu/qk-compliance";
 import { InvoiceDetailView } from "@nimasu/qk-billing/ui";
@@ -16,7 +16,10 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
     return <div className="text-sm text-muted-foreground">You don&apos;t have access to invoices.</div>;
   }
 
-  const invoiceData = await getInvoice(tenant.id, id);
+  const [invoiceData, profile] = await Promise.all([
+    getInvoice(tenant.id, id),
+    getCompanyProfile(tenant.id),
+  ]);
   if (!invoiceData) notFound();
   const { invoice, items, party, so } = invoiceData;
 
@@ -37,8 +40,22 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
     <InvoiceDetailView
       invoice={invoice as any}
       items={items as any[]}
-      party={party ? { name: party.name, gstin: party.gstin, stateCode: party.stateCode } : null}
+      party={
+        party
+          ? {
+              name: party.name,
+              gstin: party.gstin,
+              stateCode: party.stateCode,
+              billingAddress: party.billingAddress,
+              city: party.city,
+              state: party.state,
+              pincode: party.pincode,
+            }
+          : null
+      }
       so={so ? { id: so.id, soNo: so.soNo } : null}
+      profile={profile ?? null}
+      tenantName={tenant.name}
       complianceStatus={status}
       einvoiceLogs={logData}
       canUpdate={canUpdate}

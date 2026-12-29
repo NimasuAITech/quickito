@@ -123,6 +123,20 @@ export const qkDispatches = learnity.table("qk_dispatches", {
   index("qk_dispatches_tenant_idx").on(t.tenantId),
 ]);
 
+// Join table allowing multiple deliveries in a single dispatch.
+export const qkDispatchDeliveries = learnity.table("qk_dispatch_deliveries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  dispatchId: uuid("dispatch_id").notNull().references(() => qkDispatches.id, { onDelete: "cascade" }),
+  deliveryId: uuid("delivery_id").notNull().references(() => qkDeliveries.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  unique("qk_dispatch_deliveries_unique").on(t.dispatchId, t.deliveryId),
+  index("qk_dispatch_deliveries_tenant_idx").on(t.tenantId),
+  index("qk_dispatch_deliveries_dispatch_idx").on(t.dispatchId),
+  index("qk_dispatch_deliveries_delivery_idx").on(t.deliveryId),
+]);
+
 // ── Delivery notes (printed document accompanying dispatch) ───────────────────
 
 export const qkDeliveryNotes = learnity.table("qk_delivery_notes", {

@@ -21,6 +21,7 @@ export const PATCH = withApiGuard(async (req: NextRequest, ctx: { params: Promis
   if (!can(qkUser, "qk:dispatch:create")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const body = (await req.json()) as {
+    deliveryIds?: string[];
     vehicleNo?: string | null;
     lrNo?: string | null;
     transporterName?: string | null;

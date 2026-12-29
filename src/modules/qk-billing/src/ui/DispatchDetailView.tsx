@@ -24,7 +24,8 @@ const toInputDate = (d: Date | string | null | undefined) => {
 
 export function DispatchDetailView({
   dispatch,
-  delivery,
+  deliveries,
+  allDeliveries = [],
   party,
   canUpdate,
 }: {
@@ -39,11 +40,15 @@ export function DispatchDetailView({
     actualArrivalAt: Date | string | null;
     notes: string | null;
   };
-  delivery: { id: string; deliveryNo: string; status: string } | null;
+  deliveries: { id: string; deliveryNo: string; status: string; partyName?: string | null }[];
+  allDeliveries?: { id: string; deliveryNo: string; partyName: string | null; status: string }[];
   party: { name: string } | null;
   canUpdate: boolean;
 }) {
   const router = useRouter();
+  const [selectedDeliveryIds, setSelectedDeliveryIds] = useState<string[]>(
+    deliveries.map((d) => d.id)
+  );
   const [vehicleNo, setVehicleNo] = useState(dispatch.vehicleNo ?? "");
   const [lrNo, setLrNo] = useState(dispatch.lrNo ?? "");
   const [transporterName, setTransporterName] = useState(dispatch.transporterName ?? "");
@@ -55,6 +60,12 @@ export function DispatchDetailView({
 
   const isArrived = Boolean(dispatch.actualArrivalAt);
 
+  function toggleDelivery(id: string) {
+    setSelectedDeliveryIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }
+
   async function save(markArrived = false) {
     setBusy(true);
     setMsg(null);
@@ -64,6 +75,7 @@ export function DispatchDetailView({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          deliveryIds: selectedDeliveryIds,
           vehicleNo,
           lrNo,
           transporterName,
@@ -75,7 +87,7 @@ export function DispatchDetailView({
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Failed to update dispatch");
       if (markArrived) setActualArrivalAt(arrival);
-      setMsg({ ok: true, text: markArrived ? "Dispatch marked arrived & closed." : "Dispatch updated." });
+      setMsg({ ok: true, text: markArrived ? "Dispatch marked arrived & all linked deliveries closed." : "Dispatch updated." });
       window.dispatchEvent(new Event("qk:notifications-refresh"));
       router.refresh();
     } catch (e) {
@@ -99,7 +111,7 @@ export function DispatchDetailView({
           eyebrow="Billing & Dispatch · Shipment"
           eyebrowIcon={Package}
           title={dispatch.dispatchNo}
-          {...(party ? { subtitle: `Customer: ${party.name}` } : {})}
+          {...(party ? { subtitle: `Customer(s): ${party.name}` } : {})}
           actions={
             <div className="flex items-center gap-2">
               <StatusBadge
@@ -182,6 +194,32 @@ export function DispatchDetailView({
               />
             </label>
           </div>
+
+          {allDeliveries.length > 0 && (
+            <div>
+              <span className="block text-xs font-semibold text-muted-foreground mb-1.5">
+                Deliveries in this dispatch ({selectedDeliveryIds.length})
+              </span>
+              <div className="max-h-44 overflow-y-auto rounded-lg border border-[#b8cac2] dark:border-border bg-white dark:bg-background divide-y divide-border/60">
+                {allDeliveries.map((d) => (
+                  <label key={d.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs cursor-pointer hover:bg-accent/40">
+                    <span className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        disabled={!canUpdate}
+                        checked={selectedDeliveryIds.includes(d.id)}
+                        onChange={() => toggleDelivery(d.id)}
+                      />
+                      <span className="font-mono font-semibold text-foreground">{d.deliveryNo}</span>
+                      {d.partyName && <span className="text-muted-foreground">· {d.partyName}</span>}
+                    </span>
+                    <span className="text-[10px] uppercase text-muted-foreground">{d.status}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
           <label className="block">
             <span className="block text-xs font-semibold text-muted-foreground mb-1">Notes</span>
             <textarea
@@ -213,25 +251,27 @@ export function DispatchDetailView({
 
         <div className="qk-data-card p-5 space-y-3 text-sm">
           <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            Shipment Summary
+            Linked Deliveries ({deliveries.length})
           </h2>
           <div>
             <dt className="text-[11px] text-muted-foreground">Dispatched At</dt>
             <dd className="text-foreground mt-0.5">{dateShort(dispatch.dispatchedAt)}</dd>
           </div>
-          <div>
-            <dt className="text-[11px] text-muted-foreground">Linked Delivery</dt>
-            <dd className="mt-0.5 font-mono text-xs">
-              {delivery ? (
-                <Link href={`/dashboard/billing/deliveries/${delivery.id}`} className="text-primary hover:underline">
-                  {delivery.deliveryNo} ({delivery.status})
+          <div className="space-y-1.5">
+            {deliveries.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No deliveries linked.</p>
+            ) : (
+              deliveries.map((d) => (
+                <Link
+                  key={d.id}
+                  href={`/dashboard/billing/deliveries/${d.id}`}
+                  className="flex items-center justify-between rounded-lg border border-border/70 px-3 py-2 text-xs hover:bg-accent/50 transition-colors"
+                >
+                  <span className="font-mono font-semibold text-primary">{d.deliveryNo}</span>
+                  <span className="text-[10px] uppercase text-muted-foreground">{d.status}</span>
                 </Link>
-              ) : "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[11px] text-muted-foreground">Customer</dt>
-            <dd className="font-semibold text-foreground mt-0.5">{party?.name ?? "—"}</dd>
+              ))
+            )}
           </div>
         </div>
       </div>

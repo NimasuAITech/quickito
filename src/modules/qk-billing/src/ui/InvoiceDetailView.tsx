@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { DocumentPdfButton } from "@nimasu/ui";
+import type { QkDocument } from "@nimasu/types";
 import {
   PageHeader,
   StatusBadge,
@@ -12,7 +14,7 @@ import {
   type Column,
   type StatusTone,
 } from "@nimasu/qk-shared/ui-kit";
-import { Receipt, ArrowLeft, CheckCircle2, XCircle, FileDown } from "lucide-react";
+import { Receipt, ArrowLeft, CheckCircle2, XCircle } from "lucide-react";
 
 const STATUS_TONE: Record<string, StatusTone> = {
   draft: "neutral",
@@ -39,6 +41,8 @@ export function InvoiceDetailView({
   items,
   party,
   so,
+  profile,
+  tenantName,
   complianceStatus,
   einvoiceLogs,
   canUpdate,
@@ -66,8 +70,34 @@ export function InvoiceDetailView({
     meta?: Record<string, string> | null;
   };
   items: any[];
-  party: { name: string; gstin?: string | null; stateCode?: string | null } | null;
+  party: {
+    name: string;
+    gstin?: string | null;
+    stateCode?: string | null;
+    billingAddress?: string | null;
+    city?: string | null;
+    state?: string | null;
+    pincode?: string | null;
+  } | null;
   so: { id: string; soNo: string } | null;
+  profile?: {
+    legalName?: string | null;
+    tradeName?: string | null;
+    gstin?: string | null;
+    stateCode?: string | null;
+    addressLine1?: string | null;
+    addressLine2?: string | null;
+    city?: string | null;
+    state?: string | null;
+    pincode?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    bankName?: string | null;
+    bankAccountNo?: string | null;
+    bankIfsc?: string | null;
+    bankBranch?: string | null;
+  } | null;
+  tenantName?: string;
   complianceStatus: {
     mode: string;
     credentialsConfigured: boolean;
@@ -91,6 +121,59 @@ export function InvoiceDetailView({
   const isDraft = invoice.status === "draft";
   const isFinalised = invoice.status === "finalised";
   const outstanding = Math.max(0, Number(invoice.grandTotal) - Number(invoice.amountPaid));
+
+  const sellerName = profile?.legalName ?? tenantName ?? "Quickito";
+  const doc: QkDocument = {
+    type: "invoice",
+    title: "Tax Invoice",
+    number: invoice.invoiceNo,
+    date: dateShort(invoice.invoiceDate),
+    ...(invoice.dueDate ? { dueDate: dateShort(invoice.dueDate) } : {}),
+    currency: "INR",
+    seller: {
+      legalName: sellerName,
+      name: profile?.tradeName ?? sellerName,
+      ...(profile?.gstin ? { gstin: profile.gstin } : {}),
+      ...(profile?.stateCode ? { stateCode: profile.stateCode } : {}),
+      ...(profile
+        ? {
+            address: [profile.addressLine1, profile.addressLine2, profile.city, profile.state, profile.pincode]
+              .filter(Boolean)
+              .join(", "),
+          }
+        : {}),
+      ...(profile?.phone ? { phone: profile.phone } : {}),
+      ...(profile?.email ? { email: profile.email } : {}),
+      ...(profile?.bankName ? { bankName: profile.bankName } : {}),
+      ...(profile?.bankAccountNo ? { bankAccountNo: profile.bankAccountNo } : {}),
+      ...(profile?.bankIfsc ? { bankIfsc: profile.bankIfsc } : {}),
+      ...(profile?.bankBranch ? { bankBranch: profile.bankBranch } : {}),
+    },
+    buyer: {
+      name: party?.name ?? "—",
+      ...(party?.gstin ? { gstin: party.gstin } : {}),
+      ...(party?.stateCode ? { stateCode: party.stateCode } : {}),
+      ...(party
+        ? {
+            address: [party.billingAddress, party.city, party.state, party.pincode]
+              .filter(Boolean)
+              .join(", "),
+          }
+        : {}),
+    },
+    lines: items.map((it) => ({
+      description: it.description,
+      ...(it.hsn ? { hsn: it.hsn } : {}),
+      qty: Number(it.qty),
+      ...(it.uom ? { uom: it.uom } : {}),
+      rate: Number(it.rate),
+      taxRate: Number(it.taxRate),
+    })),
+    ...(invoice.notes ? { notes: invoice.notes } : {}),
+    ...(invoice.terms ? { terms: invoice.terms } : {}),
+    ...(complianceStatus?.irn ? { irn: complianceStatus.irn } : {}),
+    ...(complianceStatus?.ewayBillNo ? { ewayBillNo: complianceStatus.ewayBillNo } : {}),
+  };
 
   async function changeStatus(status: "finalised" | "cancelled") {
     if (status === "cancelled" && !confirm("Cancel this invoice? This cannot be undone.")) return;
@@ -162,13 +245,7 @@ export function InvoiceDetailView({
               {complianceStatus?.ewayBillNo && (
                 <StatusBadge status="eway" toneMap={{ eway: "info" }} label="E-way Active" />
               )}
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="h-9 px-3 rounded-lg border border-border bg-card text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-accent transition-colors"
-              >
-                <FileDown className="h-3.5 w-3.5" /> Export to PDF
-              </button>
+              <DocumentPdfButton doc={doc} label="Export / Print PDF" />
               {isDraft && canUpdate && (
                 <button
                   type="button"

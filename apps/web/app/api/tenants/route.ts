@@ -13,6 +13,8 @@ import {
 } from "@/lib/active-db";
 import { eq } from "drizzle-orm";
 import { env } from "@nimasu/config";
+import { detectGeoFromHeaders } from "@/lib/currency";
+import { TRIAL_DAYS } from "@/lib/trial-billing";
 
 // Modules every new Quickito tenant gets (mirrors seed CORE_MODULE_IDS).
 const CORE_MODULE_IDS = [
@@ -54,6 +56,8 @@ export async function POST(req: NextRequest) {
       password?: string;
       contactName?: string;
       phone?: string;
+      country?: string;
+      currency?: string;
     };
 
     const companyName = body.companyName?.trim();
@@ -77,11 +81,21 @@ export async function POST(req: NextRequest) {
     }
 
     const slug = await uniqueSlug(slugify(companyName));
+    const geo = detectGeoFromHeaders(req.headers);
+    const country = body.country?.trim().toUpperCase() || geo.country;
+    const currency = body.currency?.trim().toUpperCase() || geo.currency;
+    const trialEndsAt = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
 
-    // 1. Tenant
+    // 1. Tenant (14-day trial + geo-detected currency)
     const [tenant] = await db
       .insert(tenants)
-      .values({ slug, name: companyName, status: "trial", metadata: { vertical: "quickito" } })
+      .values({
+        slug,
+        name: companyName,
+        status: "trial",
+        trialEndsAt,
+        metadata: { vertical: "quickito", country, currency },
+      })
       .returning();
     if (!tenant) throw new Error("Failed to create tenant");
     const tenantId = tenant.id;

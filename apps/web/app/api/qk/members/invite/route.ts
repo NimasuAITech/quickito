@@ -2,13 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireTenantContext } from "@/lib/tenant";
 import { requireSession } from "@/lib/session";
 import { can } from "@nimasu/core-rbac";
-import { withTenant, db, users, memberships } from "@nimasu/db-core";
+import { withTenant, db, users, memberships, verifications } from "@nimasu/db-core";
 import { qkRoleAssignments } from "@nimasu/qk-db";
 import { eq, and } from "drizzle-orm";
 import { auth } from "@nimasu/auth/server";
 import { logAuditEvent } from "@/lib/audit";
 import { withApiGuard } from "@/lib/api-handler";
 import type { QkRole } from "@nimasu/types";
+import { randomBytes } from "node:crypto";
+
+function generateTempPassword(): string {
+  return randomBytes(9).toString("base64url");
+}
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const VALID_INVITE_ROLES = ["admin", "member"] as const;
@@ -63,6 +68,7 @@ export const POST = withApiGuard(async (req: NextRequest) => {
 
   let userId: string;
   let isNewUser: boolean;
+  let temporaryPassword: string | null = null;
 
   if (existingUser) {
     userId = existingUser.id;
@@ -79,14 +85,22 @@ export const POST = withApiGuard(async (req: NextRequest) => {
     }
   } else {
     isNewUser = true;
-    const initialPassword = password || crypto.randomUUID();
+    temporaryPassword = password || generateTempPassword();
     const signUp = await auth.api.signUpEmail({
-      body: { email, password: initialPassword, name },
+      body: { email, password: temporaryPassword, name },
     });
     if (!signUp?.user?.id) {
       return NextResponse.json({ error: "Failed to create user account" }, { status: 500 });
     }
     userId = signUp.user.id;
+
+    // Require password change on first login
+    await db.insert(verifications).values({
+      id: randomBytes(16).toString("hex"),
+      identifier: `force_pw_change:${userId}`,
+      value: "1",
+      expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
+    });
   }
 
   const [newMembership] = await withTenant(tenant.id, async (tx) => {
@@ -129,5 +143,8 @@ export const POST = withApiGuard(async (req: NextRequest) => {
     metadata: { email, role, qkRoles, isNewUser },
   });
 
-  return NextResponse.json({ data: { membershipId: newMembership?.id, userId, isNewUser } }, { status: 201 });
+  return NextResponse.json(
+    { data: { membershipId: newMembership?.id, userId, isNewUser, temporaryPassword } },
+    { status: 201 }
+  );
 });

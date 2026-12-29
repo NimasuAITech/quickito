@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { requireTenantContext } from "@/lib/tenant";
 import { requireSession } from "@/lib/session";
 import { can } from "@nimasu/qk-shared";
-import { getDispatch } from "@nimasu/qk-billing";
+import { getDispatch, listDeliveries } from "@nimasu/qk-billing";
 import { DispatchDetailView } from "@nimasu/qk-billing/ui";
 
 export default async function DispatchDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -13,14 +13,23 @@ export default async function DispatchDetailPage({ params }: { params: Promise<{
     return <div className="text-sm text-muted-foreground">You don&apos;t have access to dispatches.</div>;
   }
 
-  const data = await getDispatch(tenant.id, id);
+  const [data, allDeliveries] = await Promise.all([
+    getDispatch(tenant.id, id),
+    listDeliveries(tenant.id),
+  ]);
   if (!data) notFound();
 
   return (
     <DispatchDetailView
       dispatch={data.dispatch as any}
-      delivery={data.delivery ? { id: data.delivery.id, deliveryNo: data.delivery.deliveryNo, status: data.delivery.status } : null}
-      party={data.party ? { name: data.party.name } : null}
+      deliveries={data.deliveries}
+      allDeliveries={allDeliveries.map((d) => ({
+        id: d.id,
+        deliveryNo: d.deliveryNo,
+        partyName: d.partyName,
+        status: d.status,
+      }))}
+      party={data.party}
       canUpdate={can(qkUser, "qk:dispatch:create")}
     />
   );

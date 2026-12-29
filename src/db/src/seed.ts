@@ -731,8 +731,91 @@ async function main() {
   });
   console.log("✓ Landing page config seeded (published)");
 
+  // ── 14-day Trial tenant ─────────────────────────────────────────────────────
+  const TRIAL_SLUG = "quickito-trial";
+  let trialTenant = await db.query.tenants.findFirst({
+    where: eq(schema.tenants.slug, TRIAL_SLUG),
+  });
+  const trialEndsAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+  if (!trialTenant) {
+    [trialTenant] = await db
+      .insert(schema.tenants)
+      .values({
+        slug: TRIAL_SLUG,
+        name: "Beta Precision Works",
+        status: "trial",
+        trialEndsAt,
+        metadata: { vertical: "quickito", country: "IN", currency: "INR" },
+      })
+      .returning();
+    console.log(`✓ Trial tenant created (id: ${trialTenant!.id})`);
+  } else {
+    console.log("✓ Trial tenant already exists");
+  }
+  const trialTenantId = trialTenant!.id;
+
+  for (const moduleId of CORE_MODULE_IDS) {
+    await db
+      .insert(schema.tenantModules)
+      .values({ tenantId: trialTenantId, moduleId, status: "active", installedBy: null })
+      .onConflictDoNothing();
+  }
+  for (const flag of ["qk:enquiry", "qk:sales", "qk:purchase", "qk:inventory", "qk:bom", "qk:billing"]) {
+    await db
+      .insert(schema.featureFlagOverrides)
+      .values({ tenantId: trialTenantId, flag, value: true })
+      .onConflictDoNothing();
+  }
+  await db
+    .insert(schema.qkCompanyProfile)
+    .values({
+      tenantId: trialTenantId,
+      legalName: "Beta Precision Works Pvt Ltd",
+      tradeName: "Beta Precision",
+      email: "trial@beta.mfg",
+      country: "India",
+      stateCode: "27",
+    })
+    .onConflictDoNothing();
+  await db
+    .insert(schema.qkWarehouses)
+    .values({ tenantId: trialTenantId, code: "MAIN", name: "Main Store", isDefault: true })
+    .onConflictDoNothing();
+
+  const existingTrialUser = await db.query.users.findFirst({
+    where: eq(schema.users.email, "trial@beta.mfg"),
+  });
+  let trialUserId = existingTrialUser?.id;
+  if (!trialUserId) {
+    trialUserId = randomBytes(16).toString("hex");
+    await db.insert(schema.users).values({
+      id: trialUserId,
+      email: "trial@beta.mfg",
+      name: "Beta Trial Admin",
+      emailVerified: true,
+    });
+    const hashed = await hashDemoPassword(DEMO_PASSWORD);
+    await db.insert(schema.accounts).values({
+      id: randomBytes(16).toString("hex"),
+      accountId: trialUserId,
+      providerId: "credential",
+      userId: trialUserId,
+      password: hashed,
+    });
+  }
+  await db
+    .insert(schema.memberships)
+    .values({ tenantId: trialTenantId, userId: trialUserId, role: "owner" })
+    .onConflictDoNothing();
+  await db
+    .insert(schema.qkRoleAssignments)
+    .values({ tenantId: trialTenantId, userId: trialUserId, qkRole: "factory_admin", grantedBy: trialUserId })
+    .onConflictDoNothing();
+  console.log("✓ Trial tenant seeded (trial@beta.mfg / Demo@1234)");
+
   console.log("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
   console.log("Quickito demo tenant: http://quickito-demo.localhost:3000");
+  console.log("Quickito trial tenant: http://quickito-trial.localhost:3000");
   console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
   console.log("admin@acme.mfg  / Demo@1234  (factory admin)");
   console.log("sales@acme.mfg  / Demo@1234  (sales)");

@@ -3,19 +3,26 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Check } from "lucide-react";
+import { SUPPORTED_CURRENCIES } from "@/lib/currency";
 
 export function GeneralSettingsForm({
   initialName,
   slug,
+  initialCurrency = "INR",
+  initialCountry = "IN",
   isAdmin,
 }: {
   initialName: string;
   slug: string;
+  initialCurrency?: string;
+  initialCountry?: string;
   isAdmin: boolean;
 }) {
   const router = useRouter();
   const [name, setName] = useState(initialName);
   const [slugValue, setSlugValue] = useState(slug);
+  const [currency, setCurrency] = useState(initialCurrency);
+  const [country, setCountry] = useState(initialCountry);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +40,12 @@ export function GeneralSettingsForm({
       const res = await fetch("/api/qk/settings/general", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), slug: slugValue.trim() }),
+        body: JSON.stringify({
+          name: name.trim(),
+          slug: slugValue.trim(),
+          currency,
+          country: country.trim().toUpperCase(),
+        }),
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) {
@@ -88,6 +100,45 @@ export function GeneralSettingsForm({
             }}
             readOnly={!isAdmin}
             className="flex-1 px-3 py-2 text-sm bg-background text-foreground focus:outline-none border-0 shadow-none"
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-medium text-foreground mb-1">
+            Currency (per tenant)
+          </label>
+          <select
+            value={currency}
+            disabled={!isAdmin}
+            onChange={(e) => {
+              setCurrency(e.target.value);
+              setSaved(false);
+            }}
+            className="w-full border border-border bg-background text-foreground rounded-lg px-3 py-2 text-sm"
+          >
+            {Object.values(SUPPORTED_CURRENCIES).map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.symbol} · {c.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-foreground mb-1">
+            Country code (ISO-2)
+          </label>
+          <input
+            type="text"
+            maxLength={2}
+            value={country}
+            readOnly={!isAdmin}
+            onChange={(e) => {
+              setCountry(e.target.value.toUpperCase());
+              setSaved(false);
+            }}
+            className="w-full border border-border bg-background text-foreground rounded-lg px-3 py-2 text-sm uppercase"
           />
         </div>
       </div>
