@@ -120,6 +120,13 @@
       "when": 1793076097463,
       "tag": "0015_tenant_landing_configs",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798502400000,
+      "tag": "0016_so_item_discount",
+      "breakpoints": true
     }
   ]
 }

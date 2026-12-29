@@ -1,3 +1,5 @@
+import { LineEditor } from "@/components/LineEditor";
+import { listEnquiries } from "@nimasu/qk-enquiry";
 import { requireTenantContext } from "@/lib/tenant";
 import { requireSession } from "@/lib/session";
 import { can, getCompanyProfile } from "@nimasu/qk-shared";
@@ -15,7 +17,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const [data, profile] = await Promise.all([getSalesOrder(tenant.id, id), getCompanyProfile(tenant.id)]);
   if (!data) notFound();
 
+  const enquiries = can(qkUser, "qk:enquiry:read") ? await listEnquiries(tenant.id) : [];
+
   return (
+    <>
     <SalesOrderDetailView
       so={data.so}
       items={data.items}
@@ -26,6 +31,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       canUpdate={can(qkUser, "qk:sales-order:update")}
       canFulfill={can(qkUser, "qk:sales-order:fulfill")}
     />
+    {data.so.status === "draft" && can(qkUser, "qk:sales-order:update") && (
+      <LineEditor kind="so" id={id}
+        enquiries={enquiries.map((e) => ({ id: e.id, label: `${e.enquiryNo} · ${e.partyName ?? ""} · ${e.subject}` }))}
+        initial={data.items.map((i) => ({ description: i.description, qty: i.qty, uom: i.uom ?? "", itemId: i.itemId, hsn: i.hsn, rate: i.listRate ?? i.rate, taxRate: i.taxRate, discountPct: i.discountPct }))} />
+    )}
+    </>
   );
 }
 

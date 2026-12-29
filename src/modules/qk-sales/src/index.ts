@@ -428,3 +428,28 @@ export async function getSalesMetrics(tenantId: string): Promise<QkSalesMetrics>
   });
 }
 
+
+export interface EditLine { description: string; qty: string; uom: string; rate: string; taxRate: string; discountPct: string; itemId?: string | null; hsn?: string | null }
+
+/** Replace the lines of a draft order. `rate` is stored net of discount. */
+export async function replaceSalesOrderLines(tenantId: string, soId: string, input: EditLine[]) {
+  const lines = input.filter((l) => l.description.trim()).map((l) => {
+    const list = Number(l.rate) || 0, qty = Number(l.qty), disc = Number(l.discountPct) || 0, tax = Number(l.taxRate) || 0;
+    if (!(qty > 0) || list < 0 || tax < 0 || disc < 0 || disc > 100) throw new Error("Check quantity, rate, tax and discount");
+    return { ...l, listRate: list, discountPct: disc, rate: Math.round(list * (100 - disc)) / 100 };
+  });
+  if (!lines.length) throw new Error("At least one line item is required");
+  return withTenant(tenantId, async (tx) => {
+    const where = and(eq(qkSalesOrders.tenantId, tenantId), eq(qkSalesOrders.id, soId));
+    const so = await tx.query.qkSalesOrders.findFirst({ where });
+    if (so?.status !== "draft") throw new Error("Only draft orders can be edited");
+    await tx.delete(qkSoItems).where(and(eq(qkSoItems.tenantId, tenantId), eq(qkSoItems.soId, soId)));
+    await tx.insert(qkSoItems).values(lines.map((l, position) => ({
+      tenantId, soId, position, itemId: l.itemId ?? null, hsn: l.hsn ?? null, description: l.description.trim(), uom: l.uom || null,
+      qty: String(l.qty), rate: l.rate.toFixed(2), taxRate: String(Number(l.taxRate) || 0),
+      listRate: l.listRate.toFixed(2), discountPct: String(l.discountPct),
+    })));
+    const t = computeTotals(lines);
+    await tx.update(qkSalesOrders).set({ subtotal: String(t.subtotal), taxTotal: String(t.taxTotal), grandTotal: String(t.grandTotal), updatedAt: new Date() }).where(where);
+  });
+}

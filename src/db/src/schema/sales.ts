@@ -50,6 +50,8 @@ export const qkSoItems = learnity.table("qk_so_items", {
   rate: numeric("rate", { precision: 14, scale: 2 }).notNull().default("0"),
   taxRate: numeric("tax_rate", { precision: 5, scale: 2 }).notNull().default("0"),
   // Running total of fulfilled qty across fulfillment events (<= qty).
+  listRate: numeric("list_rate", { precision: 14, scale: 2 }),
+  discountPct: numeric("discount_pct", { precision: 5, scale: 2 }).notNull().default("0"),
   fulfilledQty: numeric("fulfilled_qty", { precision: 14, scale: 3 }).notNull().default("0"),
   position: integer("position").notNull().default(0),
 });

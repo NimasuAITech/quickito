@@ -1,3 +1,4 @@
+import { LineEditor } from "@/components/LineEditor";
 import { requireTenantContext } from "@/lib/tenant";
 import { requireSession } from "@/lib/session";
 import { can } from "@nimasu/qk-shared";
@@ -18,6 +19,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const partyName = data.enquiry.partyId ? parties.find((p) => p.id === data.enquiry.partyId)?.name ?? null : null;
 
   return (
+    <>
     <EnquiryDetailView
       enquiry={{
         id: data.enquiry.id,
@@ -43,6 +45,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       canManageFollowups={can(qkUser, "qk:followup:manage")}
       canConvert={can(qkUser, "qk:quotation:create")}
     />
+    {can(qkUser, "qk:enquiry:update") && (
+      <LineEditor kind="enquiry" id={id} initial={data.items.map((i) => ({ description: i.description, qty: i.qty, uom: i.uom ?? "", itemId: i.itemId, rate: "0", taxRate: "0", discountPct: "0" }))} />
+    )}
+    </>
   );
 }
 

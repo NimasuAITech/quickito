@@ -475,3 +475,16 @@ export async function getEnquiryMetrics(tenantId: string): Promise<QkEnquiryMetr
   });
 }
 
+
+export async function replaceEnquiryLines(tenantId: string, enquiryId: string, input: { description: string; qty: string; uom: string; itemId?: string | null }[]) {
+  const lines = input.filter((l) => l.description.trim());
+  if (lines.some((l) => !(Number(l.qty) > 0))) throw new Error("Quantity must be above zero");
+  return withTenant(tenantId, async (tx) => {
+    const found = await tx.query.qkEnquiries.findFirst({ where: and(eq(qkEnquiries.tenantId, tenantId), eq(qkEnquiries.id, enquiryId)) });
+    if (!found) throw new Error("Enquiry not found");
+    await tx.delete(qkEnquiryItems).where(and(eq(qkEnquiryItems.tenantId, tenantId), eq(qkEnquiryItems.enquiryId, enquiryId)));
+    if (lines.length) await tx.insert(qkEnquiryItems).values(lines.map((l, position) => ({
+      tenantId, enquiryId, position, itemId: l.itemId ?? null, description: l.description.trim(), qty: String(l.qty), uom: l.uom || null,
+    })));
+  });
+}
