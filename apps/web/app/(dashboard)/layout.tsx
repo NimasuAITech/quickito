@@ -80,6 +80,7 @@ export default async function DashboardLayout({
                 userName={tenantUser.name}
                 userEmail={tenantUser.email}
                 tenantName={tenant.name}
+                supportEnabled={tenant.activeModules.includes("support")}
               />
               <div className="flex flex-1 min-h-0 overflow-hidden">
                 <DashboardSidebar
@@ -108,8 +109,19 @@ export default async function DashboardLayout({
                             {billingSummary.trialDaysLeft === 1 ? "" : "s"} remaining
                           </>
                         )}{" "}
-                        · Estimated post-trial plan:{" "}
-                        <strong>{formatCurrency(billingSummary.monthlyTotalLocal, billingSummary.currency)}/mo</strong>
+                        ·{" "}
+                        {billingSummary.planPriceLocal != null ? (
+                          <>
+                            Plan: <strong>{billingSummary.planName}</strong> (
+                            <strong>{formatCurrency(billingSummary.planPriceLocal, billingSummary.currency)}/mo</strong>
+                            {" "}— discount applied, fixed plan rate applies)
+                          </>
+                        ) : (
+                          <>
+                            Estimated post-trial plan:{" "}
+                            <strong>{formatCurrency(billingSummary.monthlyTotalLocal, billingSummary.currency)}/mo</strong>
+                          </>
+                        )}
                       </span>
                       <Link
                         href="/dashboard/settings/billing"

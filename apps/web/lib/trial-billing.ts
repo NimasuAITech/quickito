@@ -1,5 +1,5 @@
 import { unstable_noStore as noStore } from "next/cache";
-import { db, tenants, moduleRegistry, tenantModules, subscriptions } from "@nimasu/db-core";
+import { db, tenants, moduleRegistry, tenantModules, subscriptions, plans } from "@nimasu/db-core";
 import { eq } from "drizzle-orm";
 import { DEFAULT_MODULE_PRICES_USD, convertFromUsd } from "./currency";
 
@@ -22,6 +22,9 @@ export interface TenantBillingSummary {
   isTrialExpired: boolean;
   country: string;
   currency: string;
+  planName: string | null;
+  planPriceLocal: number | null;
+  effectiveMonthlyLocal: number;
   activeModuleIds: string[];
   lineItems: {
     moduleId: string;
@@ -99,6 +102,21 @@ export async function getTenantBillingSummary(tenantId: string): Promise<TenantB
   const monthlyTotalUsd = Math.round(lineItems.reduce((s, l) => s + l.priceUsd, 0) * 100) / 100;
   const monthlyTotalLocal = Math.round(lineItems.reduce((s, l) => s + l.priceLocal, 0) * 100) / 100;
 
+  const planId = tenant.planId ?? sub?.planId ?? null;
+  const planRow = planId ? await db.query.plans.findFirst({ where: eq(plans.id, planId) }) : null;
+  const planName = planRow?.name ?? null;
+  let planPriceLocal: number | null = null;
+  if (planRow?.priceMonthly != null) {
+    const inrAmount = Number(planRow.priceMonthly);
+    if (Number.isFinite(inrAmount)) {
+      planPriceLocal =
+        currency === "INR"
+          ? inrAmount
+          : convertFromUsd(inrAmount / 84, currency);
+    }
+  }
+  const effectiveMonthlyLocal = planPriceLocal ?? monthlyTotalLocal;
+
   return {
     tenantId: tenant.id,
     status: tenant.status,
@@ -107,6 +125,9 @@ export async function getTenantBillingSummary(tenantId: string): Promise<TenantB
     isTrialExpired,
     country,
     currency,
+    planName,
+    planPriceLocal,
+    effectiveMonthlyLocal,
     activeModuleIds,
     lineItems,
     monthlyTotalLocal,

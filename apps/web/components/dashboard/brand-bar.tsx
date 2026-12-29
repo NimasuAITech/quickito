@@ -25,6 +25,7 @@ interface BrandBarProps {
   userName: string;
   userEmail: string;
   tenantName?: string;
+  supportEnabled?: boolean;
 }
 
 interface NotificationItem {
@@ -41,6 +42,7 @@ export function BrandBar({
   userName,
   userEmail,
   tenantName,
+  supportEnabled = false,
 }: BrandBarProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -158,15 +160,17 @@ export function BrandBar({
 
         <ThemeToggle />
 
-        <button
-          type="button"
-          onClick={() => setSupportOpen(true)}
-          aria-label="Help & Support"
-          title="Help & Support"
-          className="w-9 h-9 rounded-lg hidden sm:grid place-items-center text-[#59645f] dark:text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors"
-        >
-          <HelpCircle className="h-[18px] w-[18px]" />
-        </button>
+        {supportEnabled && (
+          <button
+            type="button"
+            onClick={() => setSupportOpen(true)}
+            aria-label="Help & Support"
+            title="Help & Support"
+            className="w-9 h-9 rounded-lg hidden sm:grid place-items-center text-[#59645f] dark:text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors"
+          >
+            <HelpCircle className="h-[18px] w-[18px]" />
+          </button>
+        )}
 
         <div className="relative" ref={notifRef}>
           <button
@@ -297,7 +301,9 @@ export function BrandBar({
       </div>
 
       <CommandPalette navItems={navItems} open={cmdOpen} onOpenChange={setCmdOpen} />
-      <SupportModal open={supportOpen} onClose={() => setSupportOpen(false)} />
+      {supportEnabled && (
+        <SupportModal open={supportOpen} onClose={() => setSupportOpen(false)} />
+      )}
     </header>
   );
 }
