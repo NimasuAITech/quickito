@@ -429,7 +429,7 @@ export async function getSalesMetrics(tenantId: string): Promise<QkSalesMetrics>
 }
 
 
-export interface EditLine { description: string; qty: string; uom: string; rate: string; taxRate: string; discountPct: string; itemId?: string | null; hsn?: string | null }
+export interface EditLine { description: string; qty: string; uom: string; rate: string; taxRate: string; discountPct: string; itemId?: string | null; hsn?: string | null; meta?: Record<string, string> | null }
 
 /** Replace the lines of a draft order. `rate` is stored net of discount. */
 export async function replaceSalesOrderLines(tenantId: string, soId: string, input: EditLine[]) {

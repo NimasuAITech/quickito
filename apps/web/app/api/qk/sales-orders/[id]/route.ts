@@ -1,3 +1,4 @@
+import { syncSalesOrderDocs } from "@nimasu/qk-billing";
 import { NextRequest, NextResponse } from "next/server";
 import { requireTenantContext } from "@/lib/tenant";
 import { requireSession } from "@/lib/session";
@@ -23,6 +24,7 @@ export const PATCH = withApiGuard(async (req: NextRequest, { params }: { params:
   if (!body.status) return NextResponse.json({ error: "status is required" }, { status: 400 });
   const row = await updateSalesOrderStatus(tenant.id, id, body.status);
   void logAuditEvent({ tenantId: tenant.id, actorUserId: qkUser.id, action: "qk:sales_order.status_changed", moduleId: "qk-sales", resourceType: "sales_order", resourceId: id, metadata: { status: body.status } });
+  await syncSalesOrderDocs(tenant.id, qkUser.id, id).catch((e) => console.error("Order document sync failed", e));
   return NextResponse.json({ data: row });
 });
 

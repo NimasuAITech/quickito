@@ -1,3 +1,4 @@
+import { BusyIndicator } from "@/components/BusyIndicator";
 import type { Metadata, Viewport } from "next";
 import { Manrope, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
@@ -52,6 +53,7 @@ export default async function RootLayout({
       <body className={`${brandFont.variable} ${monoFont.variable} font-sans antialiased`}>
         <ThemeProvider defaultTheme={theme}>
           {children}
+<BusyIndicator />
           <Toaster richColors position="top-right" />
         </ThemeProvider>
         <ServiceWorkerRegistration />

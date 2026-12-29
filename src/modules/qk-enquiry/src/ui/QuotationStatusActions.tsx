@@ -43,7 +43,7 @@ export function QuotationStatusActions({ id, status, canUpdate }: { id: string; 
     <div className="flex flex-col items-end gap-1">
       <div className="flex gap-2">
         {transitions.map((t) => (
-          <Button key={t.value} variant="outline" size="sm" disabled={busy} onClick={() => change(t.value)} data-track={`quotation:status-${t.value}`}>
+          <Button key={t.value} variant="default" size="sm" disabled={busy} onClick={() => change(t.value)} data-track={`quotation:status-${t.value}`}>
             {t.label}
           </Button>
         ))}

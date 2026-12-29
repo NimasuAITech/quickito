@@ -1,3 +1,5 @@
+import { TimelineSwitch } from "@/components/TimelineSwitch";
+import { timelineEnabled, toTimeline } from "@/lib/timeline";
 import { requireTenantContext } from "@/lib/tenant";
 import { requireSession } from "@/lib/session";
 import { can } from "@nimasu/qk-shared";
@@ -21,6 +23,7 @@ export default async function DeliveriesPage() {
   const canCreate = can(qkUser, "qk:dispatch:create");
 
   return (
+    <TimelineSwitch rows={timelineEnabled(tenant.slug) ? toTimeline(deliveries, null) : null}>
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
@@ -78,6 +81,7 @@ export default async function DeliveriesPage() {
         </table>
       </div>
     </div>
+    </TimelineSwitch>
   );
 }
 

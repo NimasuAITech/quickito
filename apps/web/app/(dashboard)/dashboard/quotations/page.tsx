@@ -1,3 +1,5 @@
+import { TimelineSwitch } from "@/components/TimelineSwitch";
+import { timelineEnabled, toTimeline } from "@/lib/timeline";
 import { requireTenantContext } from "@/lib/tenant";
 import { requireSession } from "@/lib/session";
 import { can } from "@nimasu/qk-shared";
@@ -10,6 +12,10 @@ export default async function Page() {
   if (!can(qkUser, "qk:quotation:read"))
     return <div className="max-w-2xl text-sm text-muted-foreground">You don&apos;t have access to quotations.</div>;
   const quotations = await listQuotations(tenant.id);
-  return <QuotationsView quotations={quotations} canCreate={can(qkUser, "qk:quotation:create")} />;
+  return (
+    <TimelineSwitch rows={timelineEnabled(tenant.slug) ? toTimeline(quotations, "/dashboard/quotations") : null}>
+    <QuotationsView quotations={quotations} canCreate={can(qkUser, "qk:quotation:create")} />
+    </TimelineSwitch>
+  );
 }
 

@@ -1,3 +1,5 @@
+import { TimelineSwitch } from "@/components/TimelineSwitch";
+import { timelineEnabled, toTimeline } from "@/lib/timeline";
 import { requireTenantContext } from "@/lib/tenant";
 import { requireSession } from "@/lib/session";
 import { can } from "@nimasu/qk-shared";
@@ -25,6 +27,7 @@ export default async function Page() {
   ]);
 
   return (
+    <TimelineSwitch rows={timelineEnabled(tenant.slug) ? toTimeline(orders, "/dashboard/sales-orders") : null}>
     <SalesOrderBoardView
       orders={orders}
       metrics={metrics}
@@ -33,6 +36,7 @@ export default async function Page() {
       convertibleQuotations={convertibleQuotations}
       canCreate={can(qkUser, "qk:sales-order:create")}
     />
+    </TimelineSwitch>
   );
 }
 

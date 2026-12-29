@@ -1,5 +1,6 @@
 "use client";
 
+import { INQUIRY_FIELDS, ITEM_FIELDS } from "./inquiry-fields";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@nimasu/ui";
@@ -23,6 +24,7 @@ interface LineItem {
   description: string;
   qty: string;
   uom: string;
+  meta?: Record<string, string>;
 }
 
 const inputClass =
@@ -58,6 +60,7 @@ export function EnquiryCreateSheet({
   const [details, setDetails] = useState("");
   const [expectedValue, setExpectedValue] = useState("");
   const [nextFollowUpAt, setNextFollowUpAt] = useState("");
+  const [meta, setMeta] = useState<Record<string, string>>({});
   const [items, setItems] = useState<LineItem[]>([]);
 
   function reset() {
@@ -72,6 +75,7 @@ export function EnquiryCreateSheet({
     setExpectedValue("");
     setNextFollowUpAt("");
     setItems([]);
+    setMeta({});
     setError(null);
     setAiFilled(new Set());
   }
@@ -128,6 +132,8 @@ export function EnquiryCreateSheet({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           subject,
+          meta,
+          source: meta.source || null,
           partyId: !isNewParty && partyId ? partyId : null,
           newParty: isNewParty && newPartyName.trim()
             ? { name: newPartyName.trim(), phone: newPartyPhone.trim() || null }
@@ -247,13 +253,20 @@ export function EnquiryCreateSheet({
               ) : (
                 <div className={`space-y-2 rounded-lg ${aiFilled.has("items") ? "ring-2 ring-primary/30 p-2" : ""}`}>
                   {items.map((it, i) => (
-                    <div key={i} className="flex gap-2">
-                      <input value={it.description} onChange={(e) => updateItem(i, "description", e.target.value)} placeholder="Description" className={`${inputClass} flex-1`} />
-                      <input type="number" value={it.qty} onChange={(e) => updateItem(i, "qty", e.target.value)} placeholder="Qty" className={`${inputClass} w-20`} />
-                      <input value={it.uom} onChange={(e) => updateItem(i, "uom", e.target.value)} placeholder="UoM" className={`${inputClass} w-20`} />
-                      <button type="button" onClick={() => setItems((p) => p.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-rose-600 px-1">
+                    <div key={i} className="grid grid-cols-6 gap-2 rounded-lg border border-border p-3">
+                      <label className="col-span-6 text-xs sm:col-span-3">Product / part
+                        <input value={it.description} onChange={(e) => updateItem(i, "description", e.target.value)} className={inputClass} /></label>
+                      <label className="col-span-3 text-xs sm:col-span-1">Qty
+                        <input type="number" value={it.qty} onChange={(e) => updateItem(i, "qty", e.target.value)} className={inputClass} /></label>
+                      <label className="col-span-2 text-xs sm:col-span-1">Unit
+                        <input value={it.uom} onChange={(e) => updateItem(i, "uom", e.target.value)} className={inputClass} /></label>
+                      <button type="button" title="Remove item" onClick={() => setItems((p) => p.filter((_, idx) => idx !== i))} className="self-end justify-self-end p-2 text-muted-foreground hover:text-rose-600">
                         <Trash2 className="h-4 w-4" />
                       </button>
+                      {ITEM_FIELDS.map(([key, label]) => (
+                        <label key={key} className="col-span-3 text-xs sm:col-span-2">{label}
+                          <input value={it.meta?.[key] ?? ""} onChange={(e) => setItems((p) => p.map((x, idx) => (idx === i ? { ...x, meta: { ...x.meta, [key]: e.target.value } } : x)))} className={inputClass} /></label>
+                      ))}
                     </div>
                   ))}
                 </div>
@@ -262,6 +275,15 @@ export function EnquiryCreateSheet({
           </div>
         )}
 
+        {step === 0 && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {INQUIRY_FIELDS.filter((f) => f[0] === step).map(([, key, label, type]) => (
+              <label key={key} className="text-sm">{label}
+                <input type={type ?? "text"} value={meta[key] ?? ""} onChange={(e) => setMeta({ ...meta, [key]: e.target.value })} className="w-full rounded-lg border border-border bg-card px-3 py-2" />
+              </label>
+            ))}
+          </div>
+        )}
         {step === 2 && (
           <div className="space-y-3">
             <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 flex items-center gap-3">

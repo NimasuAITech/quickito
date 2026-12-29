@@ -1,3 +1,6 @@
+import { TimelineSwitch } from "@/components/TimelineSwitch";
+import { timelineEnabled, toTimeline } from "@/lib/timeline";
+import { SyncButton } from "@/components/QuoteExtras";
 import { redirect } from "next/navigation";
 import { requireTenantContext } from "@/lib/tenant";
 import { requireSession } from "@/lib/session";
@@ -39,6 +42,9 @@ export default async function InvoicesPage() {
   const canCreate = can(qkUser, "qk:invoice:create");
 
   return (
+    <TimelineSwitch rows={timelineEnabled(tenant.slug) ? toTimeline(invoices, "/dashboard/billing/invoices") : null}>
+    <>
+    <SyncButton />
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
@@ -114,6 +120,8 @@ export default async function InvoicesPage() {
         </table>
       </div>
     </div>
+    </>
+    </TimelineSwitch>
   );
 }
 

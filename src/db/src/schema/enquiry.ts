@@ -1,4 +1,4 @@
-import { uuid, text, timestamp, numeric, integer, unique } from "drizzle-orm/pg-core";
+import { jsonb, uuid, text, timestamp, numeric, integer, unique } from "drizzle-orm/pg-core";
 import { learnity } from "@nimasu/db-core/schema";
 import { tenants, users } from "@nimasu/db-core/schema";
 import { qkParties } from "./parties";
@@ -25,6 +25,7 @@ export const qkEnquiries = learnity.table("qk_enquiries", {
   source: text("source"),
   expectedValue: numeric("expected_value", { precision: 14, scale: 2 }),
   nextFollowUpAt: timestamp("next_follow_up_at", { withTimezone: true }),
+  meta: jsonb("meta").$type<Record<string, string>>(),
   createdBy: text("created_by").references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -40,6 +41,7 @@ export const qkEnquiryItems = learnity.table("qk_enquiry_items", {
   description: text("description").notNull(),
   qty: numeric("qty", { precision: 14, scale: 3 }).notNull().default("1"),
   uom: text("uom"),
+  meta: jsonb("meta").$type<Record<string, string>>(),
   position: integer("position").notNull().default(0),
 });
 
@@ -79,6 +81,8 @@ export const qkQuotations = learnity.table("qk_quotations", {
   grandTotal: numeric("grand_total", { precision: 14, scale: 2 }).notNull().default("0"),
   terms: text("terms"),
   notes: text("notes"),
+  approvedBy: text("approved_by"),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
   createdBy: text("created_by").references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

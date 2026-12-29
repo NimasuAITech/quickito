@@ -21,11 +21,13 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <>
     <EnquiryDetailView
+      editor={can(qkUser, "qk:enquiry:update") ? <LineEditor kind="enquiry" id={id} initial={data.items.map((i) => ({ description: i.description, qty: i.qty, uom: i.uom ?? "", itemId: i.itemId, meta: i.meta, rate: "0", taxRate: "0", discountPct: "0" }))} /> : undefined}
       enquiry={{
         id: data.enquiry.id,
         enquiryNo: data.enquiry.enquiryNo,
         subject: data.enquiry.subject,
         details: data.enquiry.details,
+        meta: data.enquiry.meta,
         status: data.enquiry.status,
         contactName: data.enquiry.contactName,
         expectedValue: data.enquiry.expectedValue,
@@ -45,9 +47,6 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       canManageFollowups={can(qkUser, "qk:followup:manage")}
       canConvert={can(qkUser, "qk:quotation:create")}
     />
-    {can(qkUser, "qk:enquiry:update") && (
-      <LineEditor kind="enquiry" id={id} initial={data.items.map((i) => ({ description: i.description, qty: i.qty, uom: i.uom ?? "", itemId: i.itemId, rate: "0", taxRate: "0", discountPct: "0" }))} />
-    )}
     </>
   );
 }

@@ -55,6 +55,7 @@ interface CompanyProfileRow {
 }
 
 export function QuotationDetailView({
+  editor,
   quotation,
   items,
   party,
@@ -62,6 +63,7 @@ export function QuotationDetailView({
   tenantName,
   canUpdate = false,
 }: {
+  editor?: React.ReactNode;
   quotation: QuotationRow;
   items: QuotationItemRow[];
   party: PartyRow | null;
@@ -130,6 +132,7 @@ export function QuotationDetailView({
       </div>
 
       <SectionCard title="Line items">
+        {editor ?? (<>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -161,6 +164,7 @@ export function QuotationDetailView({
             <div className="flex justify-between border-t border-border pt-1 font-semibold"><span>Total</span><span className="tabular-nums">₹{Number(quotation.grandTotal).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></div>
           </div>
         </div>
+      </>)}
       </SectionCard>
 
       {quotation.terms && (

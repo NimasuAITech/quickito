@@ -75,6 +75,7 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 export function SalesOrderDetailView({
+  editor,
   so,
   items,
   party,
@@ -84,6 +85,7 @@ export function SalesOrderDetailView({
   canUpdate = false,
   canFulfill = false,
 }: {
+  editor?: React.ReactNode;
   so: SalesOrderRow;
   items: SoItemRow[];
   party: PartyRow | null;
@@ -164,6 +166,7 @@ export function SalesOrderDetailView({
       </div>
 
       <SectionCard title="Line items">
+        {editor ?? (<>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -199,6 +202,7 @@ export function SalesOrderDetailView({
             </tfoot>
           </table>
         </div>
+      </>)}
       </SectionCard>
 
       <div className="mt-4">

@@ -1,5 +1,6 @@
 "use client";
 
+import { INQUIRY_FIELDS } from "./inquiry-fields";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -29,6 +30,7 @@ export interface EnquiryDetail {
   enquiryNo: string;
   subject: string;
   details: string | null;
+  meta?: Record<string, string> | null;
   status: string;
   contactName: string | null;
   expectedValue: string | null;
@@ -57,6 +59,7 @@ function fmtDate(d: Date | string | null): string {
 }
 
 export function EnquiryDetailView({
+  editor,
   enquiry,
   items,
   followups,
@@ -65,6 +68,7 @@ export function EnquiryDetailView({
   canUpdate,
   canConvert,
 }: {
+  editor?: React.ReactNode;
   enquiry: EnquiryDetail;
   items: EnquiryItemRow[];
   followups: FollowupRow[];
@@ -196,13 +200,18 @@ export function EnquiryDetailView({
       {canUpdate && transitions.length > 0 && (
         <div className="mb-6 flex flex-wrap gap-2">
           {transitions.map((t) => (
-            <Button key={t.value} variant="outline" size="sm" disabled={busy} onClick={() => changeStatus(t.value)} data-track={`enquiry:status-${t.value}`}>
+            <Button key={t.value} variant="default" size="sm" disabled={busy} onClick={() => changeStatus(t.value)} data-track={`enquiry:status-${t.value}`}>
               {t.label}
             </Button>
           ))}
         </div>
       )}
 
+      {enquiry.meta && (
+        <dl className="mb-4 grid gap-2 rounded-lg border border-border p-4 text-sm sm:grid-cols-2">
+          {INQUIRY_FIELDS.filter(([, k]) => enquiry.meta?.[k]).map(([, k, label]) => (<div key={k}><dt className="text-muted-foreground">{label}</dt><dd>{enquiry.meta?.[k]}</dd></div>))}
+        </dl>
+      )}
       {enquiry.details && (
         <SectionCard title="Details" icon={ClipboardList} className="mb-4">
           <p className="text-sm text-foreground whitespace-pre-wrap">{enquiry.details}</p>
@@ -210,6 +219,7 @@ export function EnquiryDetailView({
       )}
 
       <SectionCard title="Items" icon={ClipboardList} className="mb-4">
+        {editor ?? (<>
         {items.length === 0 ? (
           <p className="text-sm text-muted-foreground py-4 text-center">No items.</p>
         ) : (
@@ -232,6 +242,7 @@ export function EnquiryDetailView({
             </tbody>
           </table>
         )}
+      </>)}
       </SectionCard>
 
       <SectionCard title="Follow-ups" icon={Clock}>

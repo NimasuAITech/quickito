@@ -90,9 +90,10 @@ export interface CreateEnquiryInput {
   contactName?: string | null;
   details?: string | null;
   source?: string | null;
+  meta?: Record<string, string> | null;
   expectedValue?: string | number | null;
   nextFollowUpAt?: string | Date | null;
-  items?: { description: string; qty?: string | number; uom?: string | null; itemId?: string | null }[];
+  items?: { description: string; qty?: string | number; uom?: string | null; itemId?: string | null; meta?: Record<string, string> | null }[];
 }
 
 function toDate(v: string | Date | null | undefined): Date | null {
@@ -121,6 +122,7 @@ export async function createEnquiry(tenantId: string, createdBy: string, input: 
         contactName: input.contactName ?? null,
         details: input.details ?? null,
         source: input.source ?? null,
+        meta: input.meta ?? null,
         expectedValue: toNumeric(input.expectedValue),
         nextFollowUpAt: toDate(input.nextFollowUpAt),
         createdBy,
@@ -138,6 +140,7 @@ export async function createEnquiry(tenantId: string, createdBy: string, input: 
           description: it.description.trim(),
           qty: toNumeric(it.qty) ?? "1",
           uom: it.uom ?? null,
+          meta: it.meta ?? null,
           position: i,
         }))
       );
@@ -303,6 +306,7 @@ export interface QuotationLineInput {
   hsn?: string | null;
   qty: string | number;
   uom?: string | null;
+  meta?: Record<string, string> | null;
   rate: string | number;
   taxRate?: string | number;
   itemId?: string | null;
@@ -353,7 +357,7 @@ export async function createQuotation(tenantId: string, createdBy: string, input
         subtotal: String(totals.subtotal),
         taxTotal: String(totals.taxTotal),
         grandTotal: String(totals.grandTotal),
-        terms: input.terms ?? null,
+        terms: input.terms ?? DEFAULT_QUOTE_TERMS,
         notes: input.notes ?? null,
         createdBy,
       })
@@ -390,6 +394,10 @@ export type QkQuotationStatus = "draft" | "sent" | "accepted" | "rejected" | "ex
 
 export async function updateQuotationStatus(tenantId: string, id: string, status: QkQuotationStatus) {
   return withTenant(tenantId, async (tx) => {
+    if (status === "sent" || status === "accepted") {
+      const q = await tx.query.qkQuotations.findFirst({ where: and(eq(qkQuotations.tenantId, tenantId), eq(qkQuotations.id, id)) });
+      if (!q?.approvedAt) throw new Error("An owner or admin must approve this quotation first");
+    }
     const [updated] = await tx
       .update(qkQuotations)
       .set({ status, updatedAt: new Date() })
@@ -476,7 +484,7 @@ export async function getEnquiryMetrics(tenantId: string): Promise<QkEnquiryMetr
 }
 
 
-export async function replaceEnquiryLines(tenantId: string, enquiryId: string, input: { description: string; qty: string; uom: string; itemId?: string | null }[]) {
+export async function replaceEnquiryLines(tenantId: string, enquiryId: string, input: { description: string; qty: string; uom: string; itemId?: string | null; meta?: Record<string, string> | null }[]) {
   const lines = input.filter((l) => l.description.trim());
   if (lines.some((l) => !(Number(l.qty) > 0))) throw new Error("Quantity must be above zero");
   return withTenant(tenantId, async (tx) => {
@@ -484,7 +492,38 @@ export async function replaceEnquiryLines(tenantId: string, enquiryId: string, i
     if (!found) throw new Error("Enquiry not found");
     await tx.delete(qkEnquiryItems).where(and(eq(qkEnquiryItems.tenantId, tenantId), eq(qkEnquiryItems.enquiryId, enquiryId)));
     if (lines.length) await tx.insert(qkEnquiryItems).values(lines.map((l, position) => ({
-      tenantId, enquiryId, position, itemId: l.itemId ?? null, description: l.description.trim(), qty: String(l.qty), uom: l.uom || null,
+      tenantId, enquiryId, position, itemId: l.itemId ?? null, description: l.description.trim(), qty: String(l.qty), uom: l.uom || null, meta: l.meta ?? null,
     })));
   });
+}
+
+export async function approveQuotation(tenantId: string, id: string, userId: string) {
+  return withTenant(tenantId, (tx) => tx.update(qkQuotations).set({ approvedBy: userId, approvedAt: new Date() })
+    .where(and(eq(qkQuotations.tenantId, tenantId), eq(qkQuotations.id, id), eq(qkQuotations.status, "draft"))));
+}
+
+export async function replaceQuotationLines(tenantId: string, id: string, input: { description: string; qty: string; uom: string; rate: string; taxRate: string; itemId?: string | null; hsn?: string | null }[]) {
+  const lines = input.filter((l) => l.description.trim());
+  if (!lines.length || lines.some((l) => !(Number(l.qty) > 0) || !(Number(l.rate) >= 0) || !(Number(l.taxRate) >= 0))) throw new Error("Check description, quantity, rate and tax");
+  return withTenant(tenantId, async (tx) => {
+    const where = and(eq(qkQuotations.tenantId, tenantId), eq(qkQuotations.id, id));
+    if ((await tx.query.qkQuotations.findFirst({ where }))?.status !== "draft") throw new Error("Only draft quotations can be edited");
+    await tx.delete(qkQuotationItems).where(and(eq(qkQuotationItems.tenantId, tenantId), eq(qkQuotationItems.quotationId, id)));
+    await tx.insert(qkQuotationItems).values(lines.map((l, position) => ({ tenantId, quotationId: id, position, itemId: l.itemId ?? null, hsn: l.hsn ?? null,
+      description: l.description.trim(), uom: l.uom || null, qty: String(l.qty), rate: String(l.rate), taxRate: String(l.taxRate) })));
+    const sub = lines.reduce((s, l) => s + Number(l.qty) * Number(l.rate), 0);
+    const tax = lines.reduce((s, l) => s + (Number(l.qty) * Number(l.rate) * Number(l.taxRate)) / 100, 0);
+    await tx.update(qkQuotations).set({ subtotal: sub.toFixed(2), taxTotal: tax.toFixed(2), grandTotal: (sub + tax).toFixed(2), approvedBy: null, approvedAt: null, updatedAt: new Date() }).where(where);
+  });
+}
+
+export const DEFAULT_QUOTE_TERMS = `1. Prices are valid for 30 days from the quotation date.
+2. Taxes are charged as applicable.
+3. Payment: 50% advance, balance before dispatch.
+4. Delivery timelines start from order confirmation and advance receipt.
+5. Freight and insurance are extra unless stated.`;
+
+export async function updateQuotationTerms(tenantId: string, id: string, terms: string) {
+  return withTenant(tenantId, (tx) => tx.update(qkQuotations).set({ terms, approvedBy: null, approvedAt: null, updatedAt: new Date() })
+    .where(and(eq(qkQuotations.tenantId, tenantId), eq(qkQuotations.id, id), eq(qkQuotations.status, "draft"))));
 }

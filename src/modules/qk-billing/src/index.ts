@@ -616,3 +616,20 @@ export async function getBillingMetrics(tenantId: string): Promise<QkBillingMetr
   });
 }
 
+
+/** Create whatever a sales order's status calls for. Safe to run repeatedly. */
+export async function syncSalesOrderDocs(tenantId: string, userId: string, soId: string) {
+  const { so, items } = await prefillInvoiceFromSo(tenantId, soId);
+  const status = String(so.status);
+  if (status === "draft" || status === "cancelled") return;
+  const invoiced = await withTenant(tenantId, (tx) => tx.query.qkInvoices.findMany({ where: and(eq(qkInvoices.tenantId, tenantId), eq(qkInvoices.soId, soId)) }));
+  let invoice: { id: string } | undefined = invoiced.find((i: { status: string }) => i.status !== "cancelled");
+  invoice ??= await createInvoice(tenantId, userId, { soId, partyId: so.partyId, items: items.map((i: any) => ({ soItemId: i.id, description: i.description, hsn: i.hsn, qty: i.qty, uom: i.uom, rate: i.rate, taxRate: i.taxRate })) });
+  if (status === "confirmed" || status === "in_production") return;
+  let delivery: { id: string } | undefined = await withTenant(tenantId, (tx) => tx.query.qkDeliveries.findFirst({ where: and(eq(qkDeliveries.tenantId, tenantId), eq(qkDeliveries.soId, soId)) }));
+  delivery ??= await createDelivery(tenantId, userId, { soId, invoiceId: invoice!.id, partyId: so.partyId });
+  if (status === "ready") return;
+  const deliveryId = delivery!.id;
+  const sent = await withTenant(tenantId, (tx) => tx.query.qkDispatches.findFirst({ where: and(eq(qkDispatches.tenantId, tenantId), eq(qkDispatches.deliveryId, deliveryId)) }));
+  if (!sent) await createDispatch(tenantId, userId, { deliveryId });
+}

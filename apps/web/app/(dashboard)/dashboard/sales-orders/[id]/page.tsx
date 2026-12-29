@@ -22,6 +22,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <>
     <SalesOrderDetailView
+      editor={data.so.status === "draft" && can(qkUser, "qk:sales-order:update") ? <LineEditor kind="so" id={id}
+        enquiries={enquiries.map((e) => ({ id: e.id, label: `${e.enquiryNo} · ${e.partyName ?? ""} · ${e.subject}` }))}
+        initial={data.items.map((i) => ({ description: i.description, qty: i.qty, uom: i.uom ?? "", itemId: i.itemId, hsn: i.hsn, rate: i.listRate ?? i.rate, taxRate: i.taxRate, discountPct: i.discountPct }))} /> : undefined}
       so={data.so}
       items={data.items}
       party={data.party}
@@ -31,11 +34,6 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       canUpdate={can(qkUser, "qk:sales-order:update")}
       canFulfill={can(qkUser, "qk:sales-order:fulfill")}
     />
-    {data.so.status === "draft" && can(qkUser, "qk:sales-order:update") && (
-      <LineEditor kind="so" id={id}
-        enquiries={enquiries.map((e) => ({ id: e.id, label: `${e.enquiryNo} · ${e.partyName ?? ""} · ${e.subject}` }))}
-        initial={data.items.map((i) => ({ description: i.description, qty: i.qty, uom: i.uom ?? "", itemId: i.itemId, hsn: i.hsn, rate: i.listRate ?? i.rate, taxRate: i.taxRate, discountPct: i.discountPct }))} />
-    )}
     </>
   );
 }

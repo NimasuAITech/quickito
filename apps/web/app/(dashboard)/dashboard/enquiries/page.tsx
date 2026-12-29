@@ -1,3 +1,5 @@
+import { TimelineSwitch } from "@/components/TimelineSwitch";
+import { timelineEnabled, toTimeline } from "@/lib/timeline";
 import { requireTenantContext } from "@/lib/tenant";
 import { requireSession } from "@/lib/session";
 import { can } from "@nimasu/qk-shared";
@@ -15,6 +17,7 @@ export default async function Page() {
     listPartyOptions(tenant.id),
   ]);
   return (
+    <TimelineSwitch rows={timelineEnabled(tenant.slug) ? toTimeline(enquiries, "/dashboard/enquiries") : null}>
     <EnquiriesView
       enquiries={enquiries}
       metrics={metrics}
@@ -22,6 +25,7 @@ export default async function Page() {
       canCreate={can(qkUser, "qk:enquiry:create")}
       canUpdate={can(qkUser, "qk:enquiry:update")}
     />
+    </TimelineSwitch>
   );
 }
 

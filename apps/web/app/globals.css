@@ -271,3 +271,13 @@
   box-shadow: 0 9px 22px rgba(8, 119, 91, 0.25);
 }
 
+
+/* Change this one value to resize all rem-based text and spacing. */
+:root { --ui-scale: 1.1; }
+html { font-size: calc(100% * var(--ui-scale)); }
+
+/* Fields being edited are white in both themes. */
+input.line-editing, .dark input:focus, .dark textarea:focus, .dark select:focus { background: #fff !important; color: #111 !important; }
+
+button[data-busy] { opacity: 0.5; cursor: wait; }
+@media print { @page { margin: 14mm; } }
