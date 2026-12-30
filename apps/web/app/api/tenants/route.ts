@@ -90,83 +90,90 @@ export async function POST(req: NextRequest) {
 
     const starterPlan = await db.query.plans.findFirst({ where: eq(plans.name, "Starter") });
 
-    // 1. Tenant (14-day trial + geo-detected currency + starter plan)
-    const [tenant] = await db
-      .insert(tenants)
-      .values({
-        slug,
-        name: companyName,
-        planId: starterPlan?.id ?? null,
-        status: "trial",
-        trialEndsAt,
-        metadata: { vertical: "quickito", country, currency },
-      })
-      .returning();
-    if (!tenant) throw new Error("Failed to create tenant");
-    const tenantId = tenant.id;
-
-    // 1b. Subscription record (trialing)
-    if (starterPlan) {
-      await db.insert(subscriptions).values({
-        tenantId,
-        planId: starterPlan.id,
-        provider: currency === "INR" ? "razorpay" : "stripe",
-        providerSubscriptionId: `sub_${tenantId}`,
-        status: "trialing",
-        currentPeriodStart: new Date(),
-        currentPeriodEnd: trialEndsAt,
-      }).onConflictDoNothing();
-    }
-
-    // 2. Install core modules with per-module costing persisted in config
-    await db.insert(tenantModules).values(
-      CORE_MODULE_IDS.map((moduleId) => {
-        const priceUsd = DEFAULT_MODULE_PRICES_USD[moduleId] ?? 0;
-        const priceLocal = convertFromUsd(priceUsd, currency);
-        return {
-          tenantId,
-          moduleId,
-          status: "active" as const,
-          installedBy: null,
-          config: {
-            priceMonthlyUsd: priceUsd,
-            priceMonthlyLocal: priceLocal,
-            currency,
-            subscribedAt: new Date().toISOString(),
-          },
-        };
-      })
-    ).onConflictDoNothing();
-
-    // 3. Enable trial feature flags
-    await db.insert(featureFlagOverrides).values(
-      TRIAL_FLAGS.map((flag) => ({ tenantId, flag, value: true }))
-    ).onConflictDoNothing();
-
-    // 4. Minimal company profile (seller block for documents)
-    await db.insert(qkCompanyProfile).values({
-      tenantId,
-      legalName: companyName,
-      tradeName: companyName,
-      email,
-      ...(body.phone ? { phone: body.phone.trim() } : {}),
-    }).onConflictDoNothing();
-
-    // 5. Default warehouse (so inventory / SO flows aren't empty)
-    await db.insert(qkWarehouses).values({
-      tenantId, code: "MAIN", name: "Main Store", isDefault: true,
-    }).onConflictDoNothing();
-
-    // 6. Owner user + credential via better-auth (guarantees login-compatible hash)
+    // Create owner user first via better-auth; if subsequent DB transaction fails, clean up the user.
     const signUp = await auth.api.signUpEmail({
       body: { email, password, name: body.contactName?.trim() || companyName },
     });
     const userId = signUp?.user?.id;
     if (!userId) throw new Error("Failed to create owner account");
 
-    // 7. Link user to the new tenant as owner + factory_admin
-    await db.insert(memberships).values({ tenantId, userId, role: "owner" }).onConflictDoNothing();
-    await db.insert(qkRoleAssignments).values({ tenantId, userId, qkRole: "factory_admin", grantedBy: userId }).onConflictDoNothing();
+    try {
+      await db.transaction(async (tx) => {
+        // 1. Tenant (14-day trial + geo-detected currency + starter plan)
+        const [tenant] = await tx
+          .insert(tenants)
+          .values({
+            slug,
+            name: companyName,
+            planId: starterPlan?.id ?? null,
+            status: "trial",
+            trialEndsAt,
+            metadata: { vertical: "quickito", country, currency },
+          })
+          .returning();
+        if (!tenant) throw new Error("Failed to create tenant");
+        const tenantId = tenant.id;
+
+        // 1b. Subscription record (trialing)
+        if (starterPlan) {
+          await tx.insert(subscriptions).values({
+            tenantId,
+            planId: starterPlan.id,
+            provider: currency === "INR" ? "razorpay" : "stripe",
+            providerSubscriptionId: `sub_${tenantId}`,
+            status: "trialing",
+            currentPeriodStart: new Date(),
+            currentPeriodEnd: trialEndsAt,
+          }).onConflictDoNothing();
+        }
+
+        // 2. Install core modules with per-module costing persisted in config
+        await tx.insert(tenantModules).values(
+          CORE_MODULE_IDS.map((moduleId) => {
+            const priceUsd = DEFAULT_MODULE_PRICES_USD[moduleId] ?? 0;
+            const priceLocal = convertFromUsd(priceUsd, currency);
+            return {
+              tenantId,
+              moduleId,
+              status: "active" as const,
+              installedBy: null,
+              config: {
+                priceMonthlyUsd: priceUsd,
+                priceMonthlyLocal: priceLocal,
+                currency,
+                subscribedAt: new Date().toISOString(),
+              },
+            };
+          })
+        ).onConflictDoNothing();
+
+        // 3. Enable trial feature flags
+        await tx.insert(featureFlagOverrides).values(
+          TRIAL_FLAGS.map((flag) => ({ tenantId, flag, value: true }))
+        ).onConflictDoNothing();
+
+        // 4. Minimal company profile (seller block for documents)
+        await tx.insert(qkCompanyProfile).values({
+          tenantId,
+          legalName: companyName,
+          tradeName: companyName,
+          email,
+          ...(body.phone ? { phone: body.phone.trim() } : {}),
+        }).onConflictDoNothing();
+
+        // 5. Default warehouse (so inventory / SO flows aren't empty)
+        await tx.insert(qkWarehouses).values({
+          tenantId, code: "MAIN", name: "Main Store", isDefault: true,
+        }).onConflictDoNothing();
+
+        // 6. Link user to the new tenant as owner + factory_admin
+        await tx.insert(memberships).values({ tenantId, userId, role: "owner" }).onConflictDoNothing();
+        await tx.insert(qkRoleAssignments).values({ tenantId, userId, qkRole: "factory_admin", grantedBy: userId }).onConflictDoNothing();
+      });
+    } catch (txErr) {
+      await db.delete(users).where(eq(users.id, userId)).catch(() => {});
+      throw txErr;
+    }
 
     const domain = env.PLATFORM_DOMAIN ?? "localhost:3000";
     const loginUrl = `${domain.includes("localhost") ? "http" : "https"}://${slug}.${domain}/sign-in`;

@@ -96,8 +96,14 @@ export function BrandBar({
 
   async function handleSignOut() {
     setSigningOut(true);
-    await authClient.signOut();
-    router.push("/sign-in");
+    try {
+      await Promise.allSettled([
+        fetch("/api/qk/auth/sign-out", { method: "POST" }),
+        authClient.signOut(),
+      ]);
+    } finally {
+      window.location.assign("/sign-in");
+    }
   }
 
   const initials = userName

@@ -1,12 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { signIn } from "@nimasu/auth/client";
 
 export default function SignInPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const errParam = params.get("error");
+    if (errParam) {
+      setError(errParam);
+    }
+  }, []);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -21,8 +29,8 @@ export default function SignInPage() {
       const result = await signIn.email({ email, password });
 
       if (result.error) {
-        setError(result.error.message ?? "Sign in failed");
-        setLoading(false);
+        const msg = result.error.message ?? "Sign in failed";
+        window.location.assign(`/sign-in?error=${encodeURIComponent(msg)}`);
         return;
       }
 
@@ -32,8 +40,7 @@ export default function SignInPage() {
       window.location.assign("/dashboard");
       // intentionally keep loading=true — button stays disabled until navigation completes
     } catch {
-      setError("Something went wrong. Please try again.");
-      setLoading(false);
+      window.location.assign(`/sign-in?error=${encodeURIComponent("Sign in failed. Please check your credentials.")}`);
     }
   }
 

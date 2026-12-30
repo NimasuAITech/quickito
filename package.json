@@ -11,6 +11,7 @@
     "start": "VERTICAL_SCHEMA=quickito pnpm --filter @nimasu/web start",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm --filter @nimasu/web lint",
+    "test:e2e": "pnpm --filter @nimasu/web test:e2e",
     "migrate": "SKIP_ENV_VALIDATION=true DATABASE_URL=postgresql://nimasu:nimasu@localhost:5432/nimasu DATABASE_DIRECT_URL=postgresql://nimasu:nimasu@localhost:5432/nimasu VERTICAL_SCHEMA=quickito pnpm --filter=@nimasu/qk-db migrate",
     "db:generate": "VERTICAL_SCHEMA=quickito pnpm --filter=@nimasu/qk-db generate",
     "db:seed": "SKIP_ENV_VALIDATION=true DATABASE_URL=postgresql://nimasu:nimasu@localhost:5432/nimasu DATABASE_DIRECT_URL=postgresql://nimasu:nimasu@localhost:5432/nimasu VERTICAL_SCHEMA=quickito pnpm --filter=@nimasu/qk-db seed",

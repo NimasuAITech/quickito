@@ -103,35 +103,46 @@ export const POST = withApiGuard(async (req: NextRequest) => {
     });
   }
 
-  const [newMembership] = await withTenant(tenant.id, async (tx) => {
-    const inserted = await tx
-      .insert(memberships)
-      .values({
-        tenantId: tenant.id,
-        userId,
-        role,
-        invitedBy: tenantUser.id,
-        invitedAt: new Date(),
-        joinedAt: new Date(),
-      })
-      .returning({ id: memberships.id });
+  let newMembership: { id: string } | undefined;
+  try {
+    const [inserted] = await withTenant(tenant.id, async (tx) => {
+      const m = await tx
+        .insert(memberships)
+        .values({
+          tenantId: tenant.id,
+          userId,
+          role,
+          invitedBy: tenantUser.id,
+          invitedAt: new Date(),
+          joinedAt: new Date(),
+        })
+        .returning({ id: memberships.id });
 
-    if (qkRoles.length > 0) {
-      await tx
-        .insert(qkRoleAssignments)
-        .values(
-          qkRoles.map((qkRole) => ({
-            tenantId: tenant.id,
-            userId,
-            qkRole,
-            grantedBy: tenantUser.id,
-          }))
-        )
-        .onConflictDoNothing();
+      if (qkRoles.length > 0) {
+        await tx
+          .insert(qkRoleAssignments)
+          .values(
+            qkRoles.map((qkRole) => ({
+              tenantId: tenant.id,
+              userId,
+              qkRole,
+              grantedBy: tenantUser.id,
+            }))
+          )
+          .onConflictDoNothing();
+      }
+
+      return m;
+    });
+    newMembership = inserted;
+  } catch (err) {
+    if (isNewUser) {
+      await db.delete(verifications).where(eq(verifications.identifier, `force_pw_change:${userId}`)).catch(() => {});
+      await db.delete(users).where(eq(users.id, userId)).catch(() => {});
     }
-
-    return inserted;
-  });
+    const cause = err instanceof Error ? err.message : "Failed to assign member to organisation";
+    return NextResponse.json({ error: cause }, { status: 500 });
+  }
 
   void logAuditEvent({
     tenantId: tenant.id,

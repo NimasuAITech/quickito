@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { X, LifeBuoy, Loader2, CheckCircle2, ImagePlus, Send } from "lucide-react";
 
@@ -41,6 +42,11 @@ export function SupportModal({
   const [submittedNo, setSubmittedNo] = useState<string | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loadingList, setLoadingList] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (open) {
@@ -117,10 +123,10 @@ export function SupportModal({
     }
   }
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onMouseDown={onClose}>
+  return createPortal(
+    <div className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onMouseDown={onClose}>
       <div
         className="w-full max-w-lg rounded-2xl border border-border bg-card shadow-2xl overflow-hidden"
         onMouseDown={(e) => e.stopPropagation()}
@@ -301,6 +307,7 @@ export function SupportModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

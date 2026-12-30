@@ -1,5 +1,7 @@
 "use server";
 import { can } from "@nimasu/qk-shared";
+import { withTenant, qkQuotations, qkSalesOrders, qkInvoices } from "@nimasu/qk-db";
+import { and, eq } from "drizzle-orm";
 import { addCustomer, createQuotation, getEnquiry, getQuotation, setQuotationHeader } from "@nimasu/qk-enquiry";
 import { createSalesOrder, replaceSalesOrderLines, setSalesOrderHeader, type EditLine } from "@nimasu/qk-sales";
 import { createInvoice, createDelivery, createDispatch, getInvoiceRef, setInvoiceHeader, uninvoicedSoLines } from "@nimasu/qk-billing";
@@ -29,12 +31,22 @@ export async function createDoc(kind: "quote" | "so", h: Record<string, string>,
     const common = { partyId: h["partyId"] || null, notes: h["notes"] || null, terms: h["terms"] || null };
     if (kind === "quote") {
       const q = await createQuotation(tenantId, userId, { ...common, enquiryId: h["sourceId"] || null, validTill: h["due"] || null, items: net });
-      await setQuotationHeader(tenantId, q!.id, h["date"] ?? "", meta);
+      try {
+        await setQuotationHeader(tenantId, q!.id, h["date"] ?? "", meta);
+      } catch (headerErr) {
+        await withTenant(tenantId, (tx) => tx.delete(qkQuotations).where(and(eq(qkQuotations.tenantId, tenantId), eq(qkQuotations.id, q!.id)))).catch(() => {});
+        throw headerErr;
+      }
       return { id: q!.id };
     }
     const so = await createSalesOrder(tenantId, userId, { ...common, expectedDispatchAt: h["due"] || null, items: net });
-    await replaceSalesOrderLines(tenantId, so!.id, lines.map((l) => ({ ...l, discountPct: String(discount) })));
-    await setSalesOrderHeader(tenantId, so!.id, h["date"] ?? "", h["sourceId"] || null, meta);
+    try {
+      await replaceSalesOrderLines(tenantId, so!.id, lines.map((l) => ({ ...l, discountPct: String(discount) })));
+      await setSalesOrderHeader(tenantId, so!.id, h["date"] ?? "", h["sourceId"] || null, meta);
+    } catch (soErr) {
+      await withTenant(tenantId, (tx) => tx.delete(qkSalesOrders).where(and(eq(qkSalesOrders.tenantId, tenantId), eq(qkSalesOrders.id, so!.id)))).catch(() => {});
+      throw soErr;
+    }
     return { id: so!.id };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Could not create" };
@@ -69,7 +81,12 @@ export async function createTaxInvoice(h: Record<string, string>, input: (EditLi
       interState: h["supply"] !== h["seller"],
       items: lines.map((l) => ({ ...l, soItemId: l.soItemId ?? null, rate: (Math.round(Number(l.rate) * (100 - discount)) / 100).toFixed(2) })),
     });
-    await setInvoiceHeader(tenantId, invoice.id, h["date"] ?? "", { owner: h["owner"] ?? "", placeOfSupply: h["supply"] ?? "", discountPct: String(discount) });
+    try {
+      await setInvoiceHeader(tenantId, invoice.id, h["date"] ?? "", { owner: h["owner"] ?? "", placeOfSupply: h["supply"] ?? "", discountPct: String(discount) });
+    } catch (invErr) {
+      await withTenant(tenantId, (tx) => tx.delete(qkInvoices).where(and(eq(qkInvoices.tenantId, tenantId), eq(qkInvoices.id, invoice.id)))).catch(() => {});
+      throw invErr;
+    }
     return { id: invoice.id };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Could not create" };

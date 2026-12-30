@@ -53,6 +53,17 @@ export async function middleware(req: NextRequest) {
     return next();
   }
 
+  // Fast guard: if visiting /dashboard without any better-auth session cookie,
+  // redirect immediately to /sign-in without waiting on DB/Redis.
+  if (pathname.startsWith("/dashboard")) {
+    const hasSessionCookie = req.cookies
+      .getAll()
+      .some((c) => c.name.includes("better-auth.session_token") && Boolean(c.value));
+    if (!hasSessionCookie) {
+      return NextResponse.redirect(new URL("/sign-in", req.url));
+    }
+  }
+
   // ── Resolve tenant ──────────────────────────────────────────────────────────
 
   let tenantSlug: string | null = null;
@@ -102,13 +113,18 @@ export async function middleware(req: NextRequest) {
     return next();
   }
 
-  // ── Look up tenant in cache ─────────────────────────────────────────────────
+  // ── Look up tenant in cache (bounded to 400ms so slow Redis never stalls page load) ──
 
   let cached: CachedTenant | null = null;
-  try {
-    cached = await redis.get<CachedTenant>(`tenant:slug:${tenantSlug}`);
-  } catch {
-    // Redis unavailable — fall through to server-side resolution
+  if (!DISABLE_REDIS) {
+    try {
+      cached = await Promise.race<CachedTenant | null>([
+        redis.get<CachedTenant>(`tenant:slug:${tenantSlug}`),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 400)),
+      ]);
+    } catch {
+      // Redis unavailable — fall through to server-side resolution
+    }
   }
   if (cached) {
     return buildResponse(req, requestHeaders, cached, pathname);
