@@ -1,7 +1,7 @@
 "use client";
 
 import { INQUIRY_FIELDS, ITEM_FIELDS } from "./inquiry-fields";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@nimasu/ui";
 import {
@@ -62,6 +62,19 @@ export function EnquiryCreateSheet({
   const [nextFollowUpAt, setNextFollowUpAt] = useState("");
   const [meta, setMeta] = useState<Record<string, string>>({});
   const [items, setItems] = useState<LineItem[]>([]);
+  const [catalogItems, setCatalogItems] = useState<
+    { id: string; code: string; name: string; uomCode: string }[]
+  >([]);
+
+  useEffect(() => {
+    if (!open) return;
+    fetch("/api/qk/inventory/items")
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((d: { items?: { id: string; code: string; name: string; uomCode: string }[] }) => {
+        if (Array.isArray(d.items)) setCatalogItems(d.items);
+      })
+      .catch(() => {});
+  }, [open]);
 
   function reset() {
     setStep(0);
@@ -209,7 +222,7 @@ export function EnquiryCreateSheet({
                 ) : (
                   <select value={partyId} onChange={(e) => setPartyId(e.target.value)} className={`${inputClass} ${aiRing("partyId")}`}>
                     <option value="">— Select customer —</option>
-                    {parties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    {Array.from(new Map(parties.map((p) => [p.name.trim().toLowerCase(), p])).values()).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
                 )}
               </div>
@@ -254,6 +267,33 @@ export function EnquiryCreateSheet({
                 <div className={`space-y-2 rounded-lg ${aiFilled.has("items") ? "ring-2 ring-primary/30 p-2" : ""}`}>
                   {items.map((it, i) => (
                     <div key={i} className="grid grid-cols-6 gap-2 rounded-lg border border-border p-3">
+                      {catalogItems.length > 0 && (
+                        <label className="col-span-6 text-xs">
+                          Select from stock inventory (optional)
+                          <select
+                            value=""
+                            onChange={(e) => {
+                              const c = catalogItems.find((x) => x.id === e.target.value);
+                              if (!c) return;
+                              setItems((prev) =>
+                                prev.map((row, idx) =>
+                                  idx === i
+                                    ? { ...row, description: `${c.name} (${c.code})`, uom: c.uomCode.toLowerCase() || row.uom }
+                                    : row
+                                )
+                              );
+                            }}
+                            className={`${inputClass} mt-1 bg-muted/40`}
+                          >
+                            <option value="">— Pick stock item —</option>
+                            {catalogItems.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.code} — {c.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
                       <label className="col-span-6 text-xs sm:col-span-3">Product / part
                         <input value={it.description} onChange={(e) => updateItem(i, "description", e.target.value)} className={inputClass} /></label>
                       <label className="col-span-3 text-xs sm:col-span-1">Qty

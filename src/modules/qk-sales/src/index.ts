@@ -90,7 +90,7 @@ export async function nextSalesOrderNo(tx: AnyTx, tenantId: string): Promise<str
 export interface PartyOption { id: string; name: string; stateCode: string | null; }
 export async function listCustomerOptions(tenantId: string): Promise<PartyOption[]> {
   return withTenant(tenantId, async (tx) => {
-    return tx
+    const rows = await tx
       .select({ id: qkParties.id, name: qkParties.name, stateCode: qkParties.stateCode })
       .from(qkParties)
       .where(and(
@@ -99,6 +99,13 @@ export async function listCustomerOptions(tenantId: string): Promise<PartyOption
         sql`${qkParties.kind} in ('customer','both')`
       ))
       .orderBy(asc(qkParties.name));
+    const seen = new Set<string>();
+    return rows.filter((r) => {
+      const key = r.name.trim().toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
   });
 }
 

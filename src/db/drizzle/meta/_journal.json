@@ -145,6 +145,13 @@
       "when": 1798900060000,
       "tag": "0022_support_tickets",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798900120000,
+      "tag": "0023_seed_standard_uoms",
+      "breakpoints": true
     }
   ]
 }

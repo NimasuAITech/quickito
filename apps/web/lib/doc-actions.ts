@@ -4,7 +4,7 @@ import { withTenant, qkQuotations, qkSalesOrders, qkInvoices } from "@nimasu/qk-
 import { and, eq } from "drizzle-orm";
 import { addCustomer, createQuotation, getEnquiry, getQuotation, setQuotationHeader } from "@nimasu/qk-enquiry";
 import { createSalesOrder, replaceSalesOrderLines, setSalesOrderHeader, type EditLine } from "@nimasu/qk-sales";
-import { createInvoice, createDelivery, createDispatch, getInvoiceRef, setInvoiceHeader, uninvoicedSoLines } from "@nimasu/qk-billing";
+import { createInvoice, createDelivery, createDispatch, getInvoice, getInvoiceRef, setInvoiceHeader, uninvoicedSoLines } from "@nimasu/qk-billing";
 import { requireTenantContext } from "./tenant";
 import { requireSession } from "./session";
 
@@ -15,9 +15,72 @@ async function context(permission: Parameters<typeof can>[1]) {
 }
 
 export async function sourceLines(kind: "quote" | "so", id: string) {
+  const details = await sourceDetails(kind, id);
+  return details.lines;
+}
+
+export async function sourceDetails(kind: "quote" | "so", id: string) {
   const { tenantId } = await context(kind === "quote" ? "qk:enquiry:read" : "qk:quotation:read");
-  const data = kind === "quote" ? await getEnquiry(tenantId, id) : await getQuotation(tenantId, id);
-  return ((data?.items ?? []) as any[]).map((i) => ({ description: String(i.description), qty: String(i.qty), uom: String(i.uom ?? ""), rate: String(i.rate ?? "0"), taxRate: String(i.taxRate ?? "18") }));
+  if (kind === "quote") {
+    const data = await getEnquiry(tenantId, id);
+    if (!data) return { partyId: "", owner: "", notes: "", terms: "", due: "", discountPct: "0", lines: [] };
+    const meta = (data.enquiry.meta ?? {}) as Record<string, string>;
+    return {
+      partyId: data.enquiry.partyId ?? "",
+      owner: meta.owner ?? "",
+      notes: data.enquiry.details ?? "",
+      terms: "",
+      due: data.enquiry.nextFollowUpAt
+        ? new Date(data.enquiry.nextFollowUpAt).toISOString().slice(0, 10)
+        : "",
+      discountPct: "0",
+      lines: ((data.items ?? []) as any[]).map((i) => ({
+        description: String(i.description ?? ""),
+        qty: String(i.qty ?? "1"),
+        uom: String(i.uom ?? "pcs"),
+        rate: String(i.meta?.targetPrice ?? i.rate ?? "0"),
+        taxRate: String(i.taxRate ?? "18"),
+      })),
+    };
+  }
+  const data = await getQuotation(tenantId, id);
+  if (!data) return { partyId: "", owner: "", notes: "", terms: "", due: "", discountPct: "0", lines: [] };
+  const meta = (data.quotation.meta ?? {}) as Record<string, string>;
+  return {
+    partyId: data.quotation.partyId ?? "",
+    owner: meta.owner ?? "",
+    notes: data.quotation.notes ?? "",
+    terms: data.quotation.terms ?? "",
+    due: data.quotation.validTill
+      ? new Date(data.quotation.validTill).toISOString().slice(0, 10)
+      : "",
+    discountPct: meta.discountPct ?? "0",
+    lines: ((data.items ?? []) as any[]).map((i) => ({
+      description: String(i.description ?? ""),
+      qty: String(i.qty ?? "1"),
+      uom: String(i.uom ?? "pcs"),
+      rate: String(i.rate ?? "0"),
+      taxRate: String(i.taxRate ?? "18"),
+    })),
+  };
+}
+
+export async function deliverySourcePreview(invoiceId: string) {
+  const { tenantId } = await context("qk:dispatch:read");
+  const data = await getInvoice(tenantId, invoiceId);
+  if (!data) return null;
+  const party = data.party as { name?: string; billingAddress?: string; shippingAddress?: string } | null;
+  const so = data.so as { soNo?: string } | null;
+  return {
+    partyName: party?.name ?? "—",
+    soNo: so?.soNo ?? null,
+    address: party?.shippingAddress ?? party?.billingAddress ?? "",
+    items: ((data.items ?? []) as any[]).map((i) => ({
+      description: String(i.description ?? ""),
+      qty: String(i.qty ?? "1"),
+      uom: String(i.uom ?? "pcs"),
+    })),
+  };
 }
 
 export async function createDoc(kind: "quote" | "so", h: Record<string, string>, input: EditLine[], discount: number): Promise<{ id?: string; error?: string }> {
@@ -108,11 +171,25 @@ export async function createShipment(
     if (kind === "delivery") {
       if (!h["sourceId"]) throw new Error("Choose an invoice");
       const ref = await getInvoiceRef(tenantId, h["sourceId"]);
-      await createDelivery(tenantId, userId, { invoiceId: h["sourceId"], soId: ref.soId, partyId: ref.partyId, deliveryDate: h["date"] || null, notes: h["notes"] || null });
+      await createDelivery(tenantId, userId, {
+        invoiceId: h["sourceId"],
+        soId: ref.soId,
+        partyId: ref.partyId,
+        deliveryDate: h["date"] || null,
+        deliveryAddress: h["deliveryAddress"] || null,
+        notes: h["notes"] || null,
+      });
     } else {
       const ids = (deliveryIds && deliveryIds.length > 0) ? deliveryIds : (h["sourceId"] ? [h["sourceId"]] : []);
       if (ids.length === 0) throw new Error("Choose at least one delivery");
-      await createDispatch(tenantId, userId, { deliveryIds: ids, vehicleNo: h["vehicleNo"] || null, lrNo: h["lrNo"] || null, transporterName: h["transporterName"] || null, estimatedArrivalAt: h["date"] || null });
+      await createDispatch(tenantId, userId, {
+        deliveryIds: ids,
+        vehicleNo: h["vehicleNo"] || null,
+        lrNo: h["lrNo"] || null,
+        transporterName: h["transporterName"] || null,
+        estimatedArrivalAt: h["date"] || null,
+        warehouseId: h["warehouseId"] || null,
+      });
     }
     return null;
   } catch (e) {

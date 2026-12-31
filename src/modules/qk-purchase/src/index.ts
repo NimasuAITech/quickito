@@ -110,7 +110,7 @@ async function nextDocNo(tx: AnyTx, tenantId: string, prefix: string, column: an
 export interface SupplierOption { id: string; name: string; stateCode: string | null; gstin: string | null; }
 export async function listSupplierOptions(tenantId: string): Promise<SupplierOption[]> {
   return withTenant(tenantId, async (tx) => {
-    return tx
+    const rows = await tx
       .select({ id: qkParties.id, name: qkParties.name, stateCode: qkParties.stateCode, gstin: qkParties.gstin })
       .from(qkParties)
       .where(and(
@@ -119,6 +119,13 @@ export async function listSupplierOptions(tenantId: string): Promise<SupplierOpt
         sql`${qkParties.kind} in ('supplier','both')`
       ))
       .orderBy(asc(qkParties.name));
+    const seen = new Set<string>();
+    return rows.filter((r) => {
+      const key = r.name.trim().toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
   });
 }
 

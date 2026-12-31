@@ -13,7 +13,15 @@ export async function getTenantContext(): Promise<TenantContext | null> {
     const modulesHeader = headersList.get("x-tenant-modules") ?? "";
     const activeModules = modulesHeader ? modulesHeader.split(",") : [];
 
-    const name = headersList.get("x-tenant-name") ?? slug;
+    const rawName = headersList.get("x-tenant-name");
+    let name = slug;
+    if (rawName) {
+      try {
+        name = decodeURIComponent(rawName);
+      } catch {
+        name = rawName;
+      }
+    }
 
     return {
       id: tenantId,

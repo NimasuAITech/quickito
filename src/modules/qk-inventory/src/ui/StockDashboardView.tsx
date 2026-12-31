@@ -9,6 +9,7 @@ import { Boxes, IndianRupee, AlertTriangle, Package } from "lucide-react";
 import type { StockBalanceRow, WarehouseOption, ItemOption, ReasonOption, QkInventoryMetrics } from "../index";
 import { StockAdjustForm } from "./StockAdjustForm";
 import { StockTransferForm } from "./StockTransferForm";
+import { StockItemWizard } from "./StockItemWizard";
 
 export function StockDashboardView({
   balances,
@@ -92,6 +93,7 @@ export function StockDashboardView({
         subtitle="Real-time stock levels across warehouses."
         actions={
           <div className="flex items-center gap-2">
+            {canAdjust && <StockItemWizard warehouses={warehouses} />}
             {canAdjust && <StockAdjustForm warehouses={warehouses} items={items} reasons={reasons} />}
             {canTransfer && <StockTransferForm warehouses={warehouses} items={items} reasons={reasons} />}
           </div>

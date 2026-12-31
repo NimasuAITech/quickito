@@ -151,7 +151,7 @@ function buildResponse(
 
   requestHeaders.set("x-tenant-id", tenant.id);
   requestHeaders.set("x-tenant-slug", tenant.slug);
-  requestHeaders.set("x-tenant-name", encodeURIComponent(tenant.name) === tenant.name ? tenant.name : tenant.slug);
+  requestHeaders.set("x-tenant-name", encodeURIComponent(tenant.name));
   requestHeaders.set("x-tenant-status", tenant.status);
   requestHeaders.set("x-tenant-modules", tenant.activeModules.join(","));
   return NextResponse.next({ request: { headers: requestHeaders } });

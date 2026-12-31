@@ -5,6 +5,7 @@ import {
   qkStockBalances,
   qkMovementReasons,
   qkItems,
+  qkUom,
   qkWarehouses,
 } from "@nimasu/qk-db";
 import { and, eq, desc, asc, sql } from "drizzle-orm";
@@ -44,6 +45,157 @@ export async function listWarehouseOptions(tenantId: string): Promise<WarehouseO
       .from(qkWarehouses)
       .where(eq(qkWarehouses.tenantId, tenantId))
       .orderBy(desc(qkWarehouses.isDefault), asc(qkWarehouses.name));
+  });
+}
+
+export interface CatalogItemOption {
+  id: string;
+  code: string;
+  name: string;
+  type: string;
+  uomCode: string;
+  hsn: string | null;
+  gstRate: string | null;
+  standardCost: string | null;
+  sellingPrice: string | null;
+  reorderLevel: string | null;
+}
+
+export interface UomOption { id: string; code: string; name: string; }
+
+export async function listUomOptions(tenantId: string): Promise<UomOption[]> {
+  return withTenant(tenantId, async (tx) => {
+    return tx
+      .select({ id: qkUom.id, code: qkUom.code, name: qkUom.name })
+      .from(qkUom)
+      .where(eq(qkUom.tenantId, tenantId))
+      .orderBy(asc(qkUom.code));
+  });
+}
+
+export async function listCatalogItems(tenantId: string): Promise<CatalogItemOption[]> {
+  return withTenant(tenantId, async (tx) => {
+    const rows = await tx
+      .select({
+        id: qkItems.id,
+        code: qkItems.code,
+        name: qkItems.name,
+        type: qkItems.type,
+        uomCode: qkUom.code,
+        hsn: qkItems.hsn,
+        gstRate: qkItems.gstRate,
+        standardCost: qkItems.standardCost,
+        sellingPrice: qkItems.sellingPrice,
+        reorderLevel: qkItems.reorderLevel,
+      })
+      .from(qkItems)
+      .leftJoin(qkUom, eq(qkUom.id, qkItems.uomId))
+      .where(and(eq(qkItems.tenantId, tenantId), eq(qkItems.active, true)))
+      .orderBy(asc(qkItems.name));
+    return rows.map((r) => ({ ...r, uomCode: r.uomCode ?? "pcs" }));
+  });
+}
+
+export interface CreateInventoryItemInput {
+  code: string;
+  name: string;
+  type: "raw_material" | "wip" | "finished_good" | "consumable";
+  uomCode?: string;
+  hsn?: string;
+  gstRate?: string | number | null;
+  standardCost?: string | number | null;
+  sellingPrice?: string | number | null;
+  reorderLevel?: string | number | null;
+  openingQty?: string | number | null;
+  warehouseId?: string | null;
+  note?: string | null;
+}
+
+export async function createInventoryItem(
+  tenantId: string,
+  createdBy: string,
+  input: CreateInventoryItemInput
+) {
+  const code = input.code.trim().toUpperCase();
+  const name = input.name.trim();
+  if (!code || !name) throw new Error("SKU code and item name are required");
+  const uomCode = (input.uomCode?.trim() || "PCS").toUpperCase();
+  const openingQty = toNumeric(input.openingQty);
+
+  return withTenant(tenantId, async (tx) => {
+    let uom = await tx.query.qkUom.findFirst({
+      where: and(eq(qkUom.tenantId, tenantId), eq(qkUom.code, uomCode)),
+    });
+    if (!uom) {
+      const [createdUom] = await tx
+        .insert(qkUom)
+        .values({ tenantId, code: uomCode, name: uomCode })
+        .onConflictDoNothing()
+        .returning();
+      uom =
+        createdUom ??
+        (await tx.query.qkUom.findFirst({
+          where: and(eq(qkUom.tenantId, tenantId), eq(qkUom.code, uomCode)),
+        }));
+    }
+
+    const [item] = await tx
+      .insert(qkItems)
+      .values({
+        tenantId,
+        code,
+        name,
+        type: input.type,
+        uomId: uom?.id ?? null,
+        hsn: input.hsn?.trim() || null,
+        gstRate: toNumeric(input.gstRate),
+        standardCost: toNumeric(input.standardCost),
+        sellingPrice: toNumeric(input.sellingPrice),
+        reorderLevel: toNumeric(input.reorderLevel),
+        active: true,
+      })
+      .returning();
+
+    if (item && openingQty !== null && Number(openingQty) > 0) {
+      let targetWarehouseId = input.warehouseId || null;
+      if (!targetWarehouseId) {
+        const defaultWh = await tx.query.qkWarehouses.findFirst({
+          where: eq(qkWarehouses.tenantId, tenantId),
+          orderBy: [desc(qkWarehouses.isDefault), asc(qkWarehouses.name)],
+        });
+        targetWarehouseId = defaultWh?.id ?? null;
+      }
+      if (!targetWarehouseId) {
+        throw new Error("Please select a warehouse for opening stock");
+      }
+
+      let openingReason = await tx.query.qkMovementReasons.findFirst({
+        where: and(eq(qkMovementReasons.tenantId, tenantId), eq(qkMovementReasons.code, "OPENING")),
+      });
+      if (!openingReason) {
+        await tx
+          .insert(qkMovementReasons)
+          .values(DEFAULT_MOVEMENT_REASONS.map((r) => ({ tenantId, ...r })))
+          .onConflictDoNothing();
+        openingReason = await tx.query.qkMovementReasons.findFirst({
+          where: and(eq(qkMovementReasons.tenantId, tenantId), eq(qkMovementReasons.code, "OPENING")),
+        });
+      }
+
+      await tx.insert(qkStockLedger).values({
+        tenantId,
+        itemId: item.id,
+        warehouseId: targetWarehouseId,
+        movementType: "in",
+        reasonId: openingReason?.id ?? null,
+        quantityChange: openingQty,
+        referenceType: "opening_stock",
+        note: input.note?.trim() || "Initial opening stock",
+        createdBy,
+      });
+    }
+
+    return item;
   });
 }
 

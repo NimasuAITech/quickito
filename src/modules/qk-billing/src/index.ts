@@ -10,6 +10,10 @@ import {
   qkSalesOrders,
   qkSoItems,
   qkParties,
+  qkItems,
+  qkWarehouses,
+  qkStockLedger,
+  qkMovementReasons,
 } from "@nimasu/qk-db";
 import { and, eq, desc, asc, count, sql, sum, like as likeOp, inArray } from "drizzle-orm";
 
@@ -495,8 +499,151 @@ export async function updateDelivery(
       .where(and(eq(qkDeliveries.tenantId, tenantId), eq(qkDeliveries.id, id)))
       .returning();
     if (!updated) throw new Error("Delivery not found");
+    if (input.status === "dispatched" || input.status === "delivered") {
+      await deductWarehouseStockForDelivery(tx, tenantId, id, updated.createdBy ?? null);
+    }
     return updated;
   });
+}
+
+async function deductWarehouseStockForDelivery(
+  tx: Parameters<Parameters<typeof withTenant>[1]>[0],
+  tenantId: string,
+  deliveryId: string,
+  createdBy: string | null,
+  warehouseId?: string | null,
+) {
+  const existingLedger = await tx
+    .select({ id: qkStockLedger.id })
+    .from(qkStockLedger)
+    .where(
+      and(
+        eq(qkStockLedger.tenantId, tenantId),
+        eq(qkStockLedger.referenceType, "delivery"),
+        eq(qkStockLedger.referenceId, deliveryId),
+      )
+    )
+    .limit(1);
+  if (existingLedger.length > 0) return;
+
+  const delivery = await tx.query.qkDeliveries.findFirst({
+    where: and(eq(qkDeliveries.tenantId, tenantId), eq(qkDeliveries.id, deliveryId)),
+  });
+  if (!delivery) return;
+
+  let targetWarehouseId = warehouseId ?? null;
+  if (!targetWarehouseId) {
+    const wh = await tx.query.qkWarehouses.findFirst({
+      where: eq(qkWarehouses.tenantId, tenantId),
+      orderBy: [desc(qkWarehouses.isDefault), asc(qkWarehouses.name)],
+    });
+    targetWarehouseId = wh?.id ?? null;
+  }
+  if (!targetWarehouseId) return;
+
+  let issueReason = await tx.query.qkMovementReasons.findFirst({
+    where: and(eq(qkMovementReasons.tenantId, tenantId), eq(qkMovementReasons.code, "ISSUE")),
+  });
+  if (!issueReason) {
+    const [created] = await tx
+      .insert(qkMovementReasons)
+      .values({ tenantId, code: "ISSUE", description: "Stock issued", movementType: "out" })
+      .onConflictDoNothing()
+      .returning();
+    issueReason =
+      created ??
+      (await tx.query.qkMovementReasons.findFirst({
+        where: and(eq(qkMovementReasons.tenantId, tenantId), eq(qkMovementReasons.code, "ISSUE")),
+      }));
+  }
+
+  let lines: { itemId: string | null; description: string; qty: string }[] = [];
+  if (delivery.invoiceId) {
+    const invLines = await tx
+      .select({
+        description: qkInvoiceItems.description,
+        qty: qkInvoiceItems.qty,
+        soItemId: qkInvoiceItems.soItemId,
+      })
+      .from(qkInvoiceItems)
+      .where(eq(qkInvoiceItems.invoiceId, delivery.invoiceId));
+    const soItemIds = invLines.map((l: { soItemId: string | null }) => l.soItemId).filter(Boolean) as string[];
+    const soItemsMap = new Map<string, string | null>();
+    if (soItemIds.length > 0) {
+      const soRows = await tx
+        .select({ id: qkSoItems.id, itemId: qkSoItems.itemId })
+        .from(qkSoItems)
+        .where(inArray(qkSoItems.id, soItemIds));
+      for (const r of soRows as { id: string; itemId: string | null }[]) {
+        soItemsMap.set(r.id, r.itemId);
+      }
+    }
+    lines = invLines.map((l: { description: string; qty: string; soItemId: string | null }) => ({
+      itemId: l.soItemId ? (soItemsMap.get(l.soItemId) ?? null) : null,
+      description: l.description,
+      qty: l.qty,
+    }));
+  } else if (delivery.soId) {
+    const soLines = await tx
+      .select({ itemId: qkSoItems.itemId, description: qkSoItems.description, qty: qkSoItems.qty })
+      .from(qkSoItems)
+      .where(eq(qkSoItems.soId, delivery.soId));
+    lines = soLines;
+  }
+  if (lines.length === 0) return;
+
+  const catalog = await tx
+    .select({ id: qkItems.id, code: qkItems.code, name: qkItems.name })
+    .from(qkItems)
+    .where(eq(qkItems.tenantId, tenantId));
+  const byCode = new Map(catalog.map((c: { id: string; code: string; name: string }) => [c.code.trim().toUpperCase(), c.id]));
+  const byName = new Map(catalog.map((c: { id: string; code: string; name: string }) => [c.name.trim().toLowerCase(), c.id]));
+
+  const ledgerRows: {
+    tenantId: string;
+    itemId: string;
+    warehouseId: string;
+    movementType: "out";
+    reasonId: string | null;
+    quantityChange: string;
+    referenceType: string;
+    referenceId: string;
+    note: string;
+    createdBy: string | null;
+  }[] = [];
+
+  for (const line of lines) {
+    const qtyNum = Number(line.qty);
+    if (!Number.isFinite(qtyNum) || qtyNum <= 0) continue;
+    let resolvedItemId = line.itemId;
+    if (!resolvedItemId) {
+      const codeMatch = line.description.match(/\(([^)]+)\)\s*$/);
+      if (codeMatch?.[1]) {
+        resolvedItemId = byCode.get(codeMatch[1].trim().toUpperCase()) ?? null;
+      }
+      if (!resolvedItemId) {
+        resolvedItemId = byName.get(line.description.trim().toLowerCase()) ?? null;
+      }
+    }
+    if (!resolvedItemId) continue;
+
+    ledgerRows.push({
+      tenantId,
+      itemId: resolvedItemId,
+      warehouseId: targetWarehouseId,
+      movementType: "out",
+      reasonId: issueReason?.id ?? null,
+      quantityChange: String(-Math.abs(qtyNum)),
+      referenceType: "delivery",
+      referenceId: deliveryId,
+      note: `Dispatched via ${delivery.deliveryNo}`,
+      createdBy: createdBy ?? delivery.createdBy ?? null,
+    });
+  }
+
+  if (ledgerRows.length > 0) {
+    await tx.insert(qkStockLedger).values(ledgerRows);
+  }
 }
 
 export async function updateDeliveryStatus(
@@ -576,6 +723,7 @@ export interface CreateDispatchInput {
   dispatchedAt?: string | Date | null;
   estimatedArrivalAt?: string | Date | null;
   notes?: string | null;
+  warehouseId?: string | null;
 }
 
 export async function createDispatch(
@@ -625,6 +773,10 @@ export async function createDispatch(
         .update(qkDeliveries)
         .set({ status: "dispatched", updatedAt: new Date() })
         .where(and(eq(qkDeliveries.tenantId, tenantId), inArray(qkDeliveries.id, deliveryIds)));
+
+      for (const deliveryId of deliveryIds) {
+        await deductWarehouseStockForDelivery(tx, tenantId, deliveryId, createdBy, input.warehouseId);
+      }
     }
 
     return dispatch;

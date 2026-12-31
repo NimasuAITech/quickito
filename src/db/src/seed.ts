@@ -256,9 +256,13 @@ async function main() {
 
   // ── UoM + item + party + warehouse masters ──────────────────────────────────
   const uomRows = [
+    { tenantId, code: "PCS", name: "Pieces" },
     { tenantId, code: "NOS", name: "Numbers" },
-    { tenantId, code: "KG",  name: "Kilogram" },
-    { tenantId, code: "MTR", name: "Meter" },
+    { tenantId, code: "KG",  name: "Kilograms" },
+    { tenantId, code: "MTR", name: "Meters" },
+    { tenantId, code: "SET", name: "Sets" },
+    { tenantId, code: "LOT", name: "Lots" },
+    { tenantId, code: "BOX", name: "Boxes" },
   ];
   await db.insert(schema.qkUom).values(uomRows).onConflictDoNothing();
 

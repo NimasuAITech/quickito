@@ -9,7 +9,7 @@ export default async function Page() {
   return (
     <>
       <ListPage {...({ searchParams: Promise.resolve({}) } as any)} />
-      <ShipmentSheet kind="delivery" sources={rows.map((r) => ({ id: r.id, label: r.invoiceNo }))} />
+      <ShipmentSheet kind="delivery" sources={rows.map((r) => ({ id: r.id, label: `${r.invoiceNo}${r.partyName ? ` · ${r.partyName}` : ""}` }))} />
     </>
   );
 }

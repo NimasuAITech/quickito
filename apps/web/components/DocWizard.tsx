@@ -1,12 +1,21 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight, ShieldCheck } from "lucide-react";
 import { Sheet, SheetHeader, SheetBody, SheetFooter, Stepper } from "@nimasu/qk-shared/ui-kit";
 import { GST_STATES } from "../lib/gst-states";
-import { createDoc, newCustomer, sourceLines, billableLines, createTaxInvoice } from "../lib/doc-actions";
+import { createDoc, newCustomer, sourceDetails, billableLines, createTaxInvoice } from "../lib/doc-actions";
 
 type Option = { id: string; label: string };
+type CatalogItem = {
+  id: string;
+  code: string;
+  name: string;
+  uomCode: string;
+  sellingPrice: string | null;
+  standardCost: string | null;
+  gstRate: string | null;
+};
 const BOX = "mt-1.5 h-10 w-full rounded-lg border border-border bg-card px-3 text-sm font-normal text-foreground";
 const BTN = "rounded-lg border border-border px-4 py-2 text-sm";
 const money = (n: number) => "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -24,6 +33,41 @@ export function DocWizard({ kind, parties, sources, initial }: { kind: "quote" |
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [added, setAdded] = useState<Option[]>([]);
+  const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([]);
+  const loadSource = async (id: string) => {
+    if (!id) return;
+    if (kind === "inv") {
+      const r = await billableLines(id);
+      set("partyId", r.partyId);
+      setLines(r.lines);
+      setMsg(r.lines.length ? "" : "Nothing left to invoice on this order. Check for an existing draft invoice.");
+      return;
+    }
+    const found = await sourceDetails(kind, id);
+    setH((p) => ({
+      ...p,
+      sourceId: id,
+      ...(found.partyId ? { partyId: found.partyId } : {}),
+      ...(found.owner ? { owner: found.owner } : {}),
+      ...(found.notes ? { notes: found.notes } : {}),
+      ...(found.terms ? { terms: found.terms } : {}),
+      ...(found.due ? { due: found.due } : {}),
+    }));
+    if (found.discountPct) setDiscount(found.discountPct);
+    if (found.lines.length) setLines(found.lines);
+  };
+  useEffect(() => {
+    fetch("/api/qk/inventory/items")
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((d: { items?: CatalogItem[] }) => {
+        if (Array.isArray(d.items)) setCatalogItems(d.items);
+      })
+      .catch(() => {});
+    if (initial["sourceId"]) {
+      void loadSource(initial["sourceId"]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const set = (k: string, v: string) => setH((p) => ({ ...p, [k]: v }));
   const subtotal = lines.reduce((s, l) => s + Number(l.qty) * Number(l.rate), 0);
   const off = (subtotal * Number(discount)) / 100;
@@ -86,15 +130,15 @@ export function DocWizard({ kind, parties, sources, initial }: { kind: "quote" |
               </div>
             ) : (
               <select value={h["partyId"] ?? ""} onChange={(e) => set("partyId", e.target.value)} className={BOX}>
-                <option value="">— Select customer —</option>{[...parties, ...added].map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                <option value="">— Select customer —</option>{Array.from(new Map([...parties, ...added].map((p) => [p.label.trim().toLowerCase(), p])).values()).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
               </select>
             )}
           </div>
-          {kind === "so" ? field("poNumber", "Customer PO number") : <label className="text-xs font-semibold">{inv ? "Invoice" : "Quotation"} number<input disabled value="Assigned on save" className={BOX} /></label>}
+          {kind === "so" && field("poNumber", "Customer PO number")}
           {field("date", quote ? "Quotation date" : inv ? "Invoice date" : "Order date", "date")}
           {field("due", quote ? "Valid until" : inv ? "Payment due date" : "Requested delivery", "date")}
           <label className="text-xs font-semibold">{quote ? "Converted from inquiry" : inv ? "Against sales order" : "Converted from quotation"}
-            <select value={h["sourceId"] ?? ""} className={BOX} onChange={async (e) => { const id = e.target.value; set("sourceId", id); if (kind === "inv") { if (!id) return setLines([BLANK]); const r = await billableLines(id); set("partyId", r.partyId); setLines(r.lines); setMsg(r.lines.length ? "" : "Nothing left to invoice on this order. Check for an existing draft invoice."); } else if (id) { const found = await sourceLines(kind, id); if (found.length) setLines(found); } }}>
+            <select value={h["sourceId"] ?? ""} className={BOX} onChange={async (e) => { const id = e.target.value; set("sourceId", id); if (!id && kind === "inv") return setLines([BLANK]); if (id) await loadSource(id); }}>
               <option value="">None</option>{sources.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select></label>
           {field("owner", "Owner")}
@@ -121,9 +165,37 @@ export function DocWizard({ kind, parties, sources, initial }: { kind: "quote" |
                 <thead><tr className="text-left text-[11px] uppercase text-muted-foreground"><th>Item / description</th><th>Qty</th><th>Unit</th><th>Rate</th><th>GST %</th><th className="text-right">Amount</th><th /></tr></thead>
                 <tbody>{lines.map((l, i) => {
                   const change = (k: string, v: string) => setLines(lines.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+                  const pickItem = (itemId: string) => {
+                    const item = catalogItems.find((c) => c.id === itemId);
+                    if (!item) return;
+                    setLines(lines.map((x, j) => j === i ? {
+                      ...x,
+                      description: `${item.name} (${item.code})`,
+                      uom: item.uomCode.toLowerCase() || x.uom,
+                      rate: item.sellingPrice ?? item.standardCost ?? x.rate,
+                      taxRate: item.gstRate ?? x.taxRate,
+                    } : x));
+                  };
                   return (
                     <tr key={i} className="border-t border-border">
-                      <td className="pr-2"><input aria-label="Description" value={l.description} onChange={(e) => change("description", e.target.value)} className={BOX + " mb-1.5"} /></td>
+                      <td className="pr-2 space-y-1">
+                        {catalogItems.length > 0 && (
+                          <select
+                            aria-label="Select from inventory"
+                            value=""
+                            onChange={(e) => pickItem(e.target.value)}
+                            className="mt-1.5 h-8 w-full rounded-md border border-border bg-muted/40 px-2 text-xs text-foreground"
+                          >
+                            <option value="">Pick stock item…</option>
+                            {catalogItems.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.code} — {c.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        <input aria-label="Description" value={l.description} onChange={(e) => change("description", e.target.value)} className={BOX + " mb-1.5"} />
+                      </td>
                       <td className="w-20 pr-2"><input aria-label="Quantity" value={l.qty} onChange={(e) => change("qty", e.target.value)} className={BOX + " mb-1.5"} /></td>
                       <td className="w-24 pr-2"><select aria-label="Unit" value={l.uom} onChange={(e) => change("uom", e.target.value)} className={BOX + " mb-1.5"}>
                         {[...new Set([l.uom, "pcs", "nos", "lot", "set", "kg", "m"])].map((u) => <option key={u} value={u}>{u || "—"}</option>)}

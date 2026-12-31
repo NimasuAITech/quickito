@@ -7,7 +7,7 @@ import { User, Mail, Shield, Calendar } from "lucide-react";
 
 export default async function ProfilePage() {
   const tenant = await requireTenantContext();
-  const { tenantUser, eduUser } = await requireSession();
+  const { tenantUser, qkUser } = await requireSession();
 
   const membership = await db.query.memberships.findFirst({
     where: and(
@@ -20,9 +20,21 @@ export default async function ProfilePage() {
     ? tenantUser.name.split(" ").map((n: string) => n[0]).slice(0, 2).join("").toUpperCase()
     : tenantUser.email.slice(0, 2).toUpperCase();
 
-  const primaryRole = eduUser.eduRoles.includes("institution_admin") ? "Admin" :
-    eduUser.eduRoles.includes("teacher") ? "Teacher" :
-    eduUser.eduRoles.includes("guardian") ? "Guardian" : "Student";
+  const roleLabels: Record<string, string> = {
+    factory_admin: "Factory Admin",
+    sales_executive: "Sales Executive",
+    inventory_manager: "Inventory Manager",
+    production_planner: "Production Planner",
+    purchase_officer: "Purchase Officer",
+    billing_clerk: "Billing Clerk",
+    viewer: "Viewer",
+  };
+  const firstQkRole = qkUser?.qkRoles?.[0];
+  const primaryRole = firstQkRole
+    ? (roleLabels[firstQkRole] ?? firstQkRole.replace(/_/g, " "))
+    : membership?.role
+      ? membership.role.charAt(0).toUpperCase() + membership.role.slice(1)
+      : "Member";
 
   return (
     <div className="max-w-2xl">
