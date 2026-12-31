@@ -7,6 +7,8 @@ import {
   PageHeader,
   DataTable,
   ViewTabs,
+  TimelineGrid,
+  toTimelineItems,
   StatusBadge,
   dateTiny,
   type Column,
@@ -111,7 +113,10 @@ export function DeliveriesListView({
       <ViewTabs
         filterPlaceholder="Filter deliveries..."
         onFilterChange={setFilter}
-        views={[{ id: "table", label: "Table", content: table }]}
+        views={[
+          { id: "table", label: "Table", content: table },
+          { id: "timeline", label: "Timeline", content: <TimelineGrid rows={toTimelineItems(filtered, "/dashboard/billing/deliveries")} /> },
+        ]}
       />
     </div>
   );

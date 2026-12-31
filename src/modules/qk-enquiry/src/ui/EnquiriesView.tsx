@@ -1,7 +1,7 @@
 "use client";
 
 import { StatCard, Button } from "@nimasu/ui";
-import { PageHeader, DataTable, ViewTabs, ComingSoonView, type Column } from "@nimasu/qk-shared/ui-kit";
+import { PageHeader, DataTable, ViewTabs, TimelineGrid, toTimelineItems, type Column } from "@nimasu/qk-shared/ui-kit";
 import { ClipboardList, TrendingUp, Clock, FileText, Users, Sparkles } from "lucide-react";
 import Link from "next/link";
 import type { QkEnquiryMetrics } from "../index";
@@ -110,7 +110,7 @@ export function EnquiriesView({
         views={[
           { id: "table", label: "Table", content: table },
           { id: "board", label: "Board", content: <div className="p-3"><EnquiryKanban enquiries={enquiries} canUpdate={canUpdate} /></div> },
-          { id: "timeline", label: "Timeline", content: <ComingSoonView label="Timeline" /> },
+          { id: "timeline", label: "Timeline", content: <TimelineGrid rows={toTimelineItems(enquiries, "/dashboard/enquiries")} /> },
         ]}
       />
 

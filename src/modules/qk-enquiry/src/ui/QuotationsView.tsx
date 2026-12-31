@@ -5,7 +5,8 @@ import {
   PageHeader,
   DataTable,
   ViewTabs,
-  ComingSoonView,
+  TimelineGrid,
+  toTimelineItems,
   StatusBadge,
   moneyInr,
   dateShort,
@@ -83,7 +84,7 @@ export function QuotationsView({ quotations, canCreate = false }: { quotations: 
       <ViewTabs
         views={[
           { id: "table", label: "Table", content: table },
-          { id: "timeline", label: "Timeline", content: <ComingSoonView label="Timeline" /> },
+          { id: "timeline", label: "Timeline", content: <TimelineGrid rows={toTimelineItems(quotations, "/dashboard/quotations")} /> },
         ]}
       />
     </div>

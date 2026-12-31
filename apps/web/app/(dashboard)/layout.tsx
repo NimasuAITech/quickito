@@ -9,6 +9,8 @@ import { BrandBar } from "../../components/dashboard/brand-bar";
 import { getRegisteredModules } from "@nimasu/core-registry";
 import { getBranding } from "@nimasu/platform-branding";
 import { getTenantBillingSummary } from "@/lib/trial-billing";
+import { timelineEnabled } from "@/lib/timeline";
+import { TimelineProvider } from "@nimasu/qk-shared/ui-kit";
 import { formatCurrency } from "@/lib/currency";
 import { db, verifications } from "@nimasu/db-core";
 import { eq } from "drizzle-orm";
@@ -39,10 +41,11 @@ export default async function DashboardLayout({
     redirect("/suspended");
   }
 
-  const [allManifests, branding, billingSummary] = await Promise.all([
+  const [allManifests, branding, billingSummary, showTimelines] = await Promise.all([
     getRegisteredModules(),
     getBranding(tenant.id),
     getTenantBillingSummary(tenant.id).catch(() => null),
+    timelineEnabled(tenant.id, tenant.slug).catch(() => false),
   ]);
 
   const activeManifests = (allManifests as ModuleManifest[]).filter((m) =>
@@ -73,6 +76,7 @@ export default async function DashboardLayout({
       <TelemetryProvider />
       <Providers>
         <MobileNavProvider>
+          <TimelineProvider enabled={showTimelines}>
           <AIPanelProvider>
             <div className="qk-app-canvas flex flex-col h-screen overflow-hidden">
               <BrandBar
@@ -137,6 +141,7 @@ export default async function DashboardLayout({
               </div>
             </div>
           </AIPanelProvider>
+          </TimelineProvider>
         </MobileNavProvider>
       </Providers>
     </>

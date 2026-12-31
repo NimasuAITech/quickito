@@ -6,7 +6,8 @@ import {
   PageHeader,
   DataTable,
   ViewTabs,
-  ComingSoonView,
+  TimelineGrid,
+  toTimelineItems,
   StatusBadge,
   moneyInr,
   dateTiny,
@@ -137,7 +138,7 @@ export function SalesOrderBoardView({
         views={[
           { id: "table", label: "Table", content: table },
           { id: "board", label: "Board", content: board },
-          { id: "timeline", label: "Timeline", content: <ComingSoonView label="Timeline" /> },
+          { id: "timeline", label: "Timeline", content: <TimelineGrid rows={toTimelineItems(orders, "/dashboard/sales-orders")} /> },
         ]}
       />
     </div>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { cn } from "@nimasu/ui";
+import { useTimelineEnabled } from "./timeline-grid";
 
 export interface ViewDef {
   id: string;
@@ -28,14 +29,16 @@ export function ViewTabs({
   onFilterChange?: (value: string) => void;
   toolbarExtra?: React.ReactNode;
 }) {
-  const [active, setActive] = useState(defaultView ?? views[0]?.id ?? "");
-  const activeView = views.find((v) => v.id === active) ?? views[0];
+  const timelineEnabled = useTimelineEnabled();
+  const visibleViews = timelineEnabled ? views : views.filter((v) => v.id !== "timeline");
+  const [active, setActive] = useState(defaultView ?? visibleViews[0]?.id ?? "");
+  const activeView = visibleViews.find((v) => v.id === active) ?? visibleViews[0];
 
   return (
     <div className="qk-data-card overflow-hidden">
       <div className="min-h-[49px] bg-white/50 dark:bg-transparent border-b border-[#183e32]/[0.12] dark:border-border px-3 sm:px-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-5 self-stretch overflow-x-auto">
-          {views.map((v) => (
+          {visibleViews.map((v) => (
             <button
               key={v.id}
               type="button"

@@ -1,6 +1,6 @@
 "use client";
 
-import { PageHeader, DataTable, ViewTabs, ComingSoonView, StatusBadge, dateShort, type Column, type StatusTone } from "@nimasu/qk-shared/ui-kit";
+import { PageHeader, DataTable, ViewTabs, TimelineGrid, toTimelineItems, StatusBadge, dateShort, type Column, type StatusTone } from "@nimasu/qk-shared/ui-kit";
 import { History } from "lucide-react";
 import type { MovementRow } from "../index";
 
@@ -52,7 +52,7 @@ export function MovementLogView({ movements }: { movements: MovementRow[] }) {
       <ViewTabs
         views={[
           { id: "table", label: "Table", content: table },
-          { id: "timeline", label: "Timeline", content: <ComingSoonView label="Timeline" /> },
+          { id: "timeline", label: "Timeline", content: <TimelineGrid rows={toTimelineItems(movements, null)} /> },
         ]}
       />
     </div>
