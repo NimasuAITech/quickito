@@ -2,7 +2,7 @@ import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { env } from "@nimasu/config";
 import * as schema from "./schema.generate";
-import { eq, and, sql, asc } from "drizzle-orm";
+import { eq, ne, and, sql, asc } from "drizzle-orm";
 import { randomBytes, scrypt } from "node:crypto";
 
 // Quickito (manufacturing) seed. Runs against the quickito schema — invoke with
@@ -31,7 +31,8 @@ const DEMO_TENANT_NAME = "Acme Manufacturing";
 const DEMO_PASSWORD = "Demo@1234";
 
 const DEMO_USERS = [
-  { email: "admin@acme.mfg",    name: "Ravi Admin",    role: "owner"  as const, qkRole: "factory_admin"      as const },
+  { email: "owner@acme.mfg",    name: "Sparky",        role: "owner"  as const, qkRole: "factory_admin"      as const },
+  { email: "admin@acme.mfg",    name: "Ravi",          role: "admin"  as const, qkRole: "factory_admin"      as const },
   { email: "sales@acme.mfg",    name: "Sara Sales",    role: "member" as const, qkRole: "sales"              as const },
   { email: "store@acme.mfg",    name: "Kiran Store",   role: "member" as const, qkRole: "store_keeper"       as const },
   { email: "prod@acme.mfg",     name: "Priya Prod",    role: "member" as const, qkRole: "production_manager" as const },
@@ -69,19 +70,9 @@ async function main() {
 
   // ── Feature flags ─────────────────────────────────────────────────────────
   const flags = [
-    { flag: "qk:enquiry",    description: "Quickito: Enquiry & Quotation",   defaultValue: false },
-    { flag: "qk:sales",      description: "Quickito: Sales Orders",          defaultValue: false },
-    { flag: "qk:purchase",   description: "Quickito: Purchase Management",   defaultValue: false },
-    { flag: "qk:inventory",  description: "Quickito: Inventory Management",  defaultValue: false },
-    { flag: "qk:bom",        description: "Quickito: BoM & Process",         defaultValue: false },
-    { flag: "qk:production", description: "Quickito: Production Planning",   defaultValue: false },
-    { flag: "qk:jobwork",    description: "Quickito: Job Work",              defaultValue: false },
-    { flag: "qk:quality",    description: "Quickito: Quality Assurance",     defaultValue: false },
-    { flag: "qk:billing",    description: "Quickito: Billing & Dispatch",    defaultValue: false },
-    { flag: "qk:compliance", description: "Quickito: GST / e-invoice",       defaultValue: false },
-    { flag: "qk:machines",   description: "Quickito: Machine Management",    defaultValue: false },
-    { flag: "qk:analytics",  description: "Quickito: Analytics & Reporting", defaultValue: false },
+    { flag: "has_timelines", description: "Quickito: Enable Timeline view across modules", defaultValue: false },
   ];
+  await db.delete(schema.featureFlagDefinitions).where(ne(schema.featureFlagDefinitions.flag, "has_timelines"));
   await db.insert(schema.featureFlagDefinitions).values(flags).onConflictDoNothing();
   console.log("✓ Feature flags");
 
@@ -345,6 +336,8 @@ async function main() {
       [user] = await db.insert(schema.users)
         .values({ id: crypto.randomUUID(), email: u.email, name: u.name, emailVerified: true })
         .returning();
+    } else if (user.name !== u.name) {
+      await db.update(schema.users).set({ name: u.name }).where(eq(schema.users.id, user.id));
     }
     const userId = user!.id;
 
@@ -364,21 +357,16 @@ async function main() {
 
     await db.insert(schema.memberships)
       .values({ tenantId, userId, role: u.role })
-      .onConflictDoNothing();
+      .onConflictDoUpdate({
+        target: [schema.memberships.tenantId, schema.memberships.userId],
+        set: { role: u.role },
+      });
 
     await db.insert(schema.qkRoleAssignments)
       .values({ tenantId, userId, qkRole: u.qkRole, grantedBy: userId })
       .onConflictDoNothing();
   }
   console.log("✓ Demo users ready");
-
-  // ── Enable qk:enquiry flag for the demo tenant ──────────────────────────────
-  await db.insert(schema.featureFlagOverrides)
-    .values({ tenantId, flag: "qk:enquiry", value: true })
-    .onConflictDoNothing();
-  await db.insert(schema.featureFlagOverrides)
-    .values({ tenantId, flag: "qk:billing", value: true })
-    .onConflictDoNothing();
 
   // ── Sample enquiries + a quotation (Phase 1) ────────────────────────────────
   const customer = await db.query.qkParties.findFirst({
@@ -848,12 +836,6 @@ async function main() {
       .values({ tenantId: trialTenantId, moduleId, status: "active", installedBy: null })
       .onConflictDoNothing();
   }
-  for (const flag of ["qk:enquiry", "qk:sales", "qk:purchase", "qk:inventory", "qk:bom", "qk:billing"]) {
-    await db
-      .insert(schema.featureFlagOverrides)
-      .values({ tenantId: trialTenantId, flag, value: true })
-      .onConflictDoNothing();
-  }
   for (const moduleId of TRIAL_MODULE_IDS) {
     await db
       .insert(schema.tenantModules)
@@ -911,7 +893,8 @@ async function main() {
   console.log("Quickito demo tenant: http://quickito-demo.localhost:3000");
   console.log("Quickito trial tenant: http://quickito-trial.localhost:3000");
   console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-  console.log("admin@acme.mfg  / Demo@1234  (factory admin)");
+  console.log("owner@acme.mfg  / Demo@1234  (owner · Sparky)");
+  console.log("admin@acme.mfg  / Demo@1234  (admin · Ravi)");
   console.log("sales@acme.mfg  / Demo@1234  (sales)");
   console.log("store@acme.mfg  / Demo@1234  (store keeper)");
   console.log("prod@acme.mfg   / Demo@1234  (production manager)");

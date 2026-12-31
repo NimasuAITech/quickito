@@ -40,7 +40,10 @@ export async function registerAllModules(): Promise<void> {
     registerManifest(manifest);
   }
 
-  // Sync to DB (idempotent — safe to call on every restart)
-  await syncManifestsToDB();
+  // Sync to DB in the background (non-blocking, idempotent) so server/isolate
+  // initialization never blocks or fails on a slow DB cold start.
+  void syncManifestsToDB().catch((err) => {
+    console.warn("[register-modules] Background manifest sync failed:", err);
+  });
 }
 

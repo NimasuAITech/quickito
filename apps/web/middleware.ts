@@ -72,7 +72,10 @@ export async function middleware(req: NextRequest) {
   const tenantDomain = req.headers.get("x-tenant-domain");
   if (tenantDomain) {
     try {
-      const cached = await redis.get<CachedTenant>(`tenant:domain:${tenantDomain}`);
+      const cached = await Promise.race<CachedTenant | null>([
+        redis.get<CachedTenant>(`tenant:domain:${tenantDomain}`),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 250)),
+      ]);
       if (cached) {
         return buildResponse(req, requestHeaders, cached, pathname);
       }
@@ -120,7 +123,7 @@ export async function middleware(req: NextRequest) {
     try {
       cached = await Promise.race<CachedTenant | null>([
         redis.get<CachedTenant>(`tenant:slug:${tenantSlug}`),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 400)),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 250)),
       ]);
     } catch {
       // Redis unavailable — fall through to server-side resolution

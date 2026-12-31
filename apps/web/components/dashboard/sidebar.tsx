@@ -6,6 +6,7 @@ import type { NavItem, TenantRole } from "@nimasu/types";
 import { cn } from "../../lib/utils";
 import {
   LayoutDashboard,
+  Home,
   Settings,
   Package,
   Users,
@@ -38,7 +39,8 @@ import { useMobileNav } from "./mobile-nav-context";
 import { groupNavItems, NAV_GROUPS } from "../../lib/nav-groups";
 
 const ICON_MAP: Record<string, React.ElementType> = {
-  dashboard: LayoutDashboard,
+  dashboard: Home,
+  home: Home,
   settings: Settings,
   modules: Package,
   package: Package,
@@ -68,7 +70,7 @@ const ICON_MAP: Record<string, React.ElementType> = {
 };
 
 const DEFAULT_NAV: NavItem[] = [
-  { id: "dashboard", label: "Operations overview", href: "/dashboard", icon: "dashboard", requiredRole: "member" },
+  { id: "dashboard", label: "Home", href: "/dashboard", icon: "home", requiredRole: "member" },
   { id: "settings", label: "Platform settings", href: "/dashboard/settings", icon: "settings", requiredRole: "admin" },
 ];
 
