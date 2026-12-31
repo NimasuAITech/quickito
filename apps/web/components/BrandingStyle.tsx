@@ -35,7 +35,7 @@ function toVar(parts: { h: number; s: number; l: number }): string {
 // Picks a readable foreground (near-white or near-black) for a given background
 // based on its lightness, matched to the color's hue for a cohesive feel.
 function contrastForeground(parts: { h: number; s: number; l: number }): string {
-  return parts.l < 55 ? "0 0% 100%" : `${parts.h} ${Math.min(parts.s, 20)}% 12%`;
+  return parts.l < 55 ? "0 0% 100%" : `${parts.h} ${Math.min(parts.s, 20)}% 10%`;
 }
 
 interface BrandingConfig {
@@ -53,61 +53,92 @@ interface BrandingStyleProps {
 export function BrandingStyle({ branding }: BrandingStyleProps) {
   if (!branding) return null;
 
-  const overrides: Record<string, string> = {};
+  const lightOverrides: Record<string, string> = {};
+  const darkOverrides: Record<string, string> = {};
 
-  if (branding.primaryColor) {
-    const parts = hexToHslParts(branding.primaryColor);
-    if (parts) {
-      const v = toVar(parts);
-      overrides["--primary"] = v;
-      overrides["--primary-foreground"] = contrastForeground(parts);
-      overrides["--ring"] = v;
-      // Active nav item tracks the primary color.
-      overrides["--sidebar-active"] = v;
-      overrides["--sidebar-active-foreground"] = contrastForeground(parts);
-    }
+  const primaryParts = branding.primaryColor ? hexToHslParts(branding.primaryColor) : null;
+  const accentParts = branding.accentColor ? hexToHslParts(branding.accentColor) : null;
+
+  if (primaryParts) {
+    const v = toVar(primaryParts);
+    const darkPrimary = { h: primaryParts.h, s: Math.max(primaryParts.s, 55), l: Math.max(primaryParts.l, 54) };
+    const darkButton = { h: primaryParts.h, s: Math.max(primaryParts.s, 55), l: Math.min(Math.max(primaryParts.l, 32), 46) };
+    const softLight = `${primaryParts.h} ${Math.min(primaryParts.s, 58)}% 92%`;
+    const softDark = `${primaryParts.h} ${Math.min(primaryParts.s, 40)}% 18%`;
+
+    lightOverrides["--primary"] = v;
+    lightOverrides["--primary-foreground"] = contrastForeground(primaryParts);
+    lightOverrides["--ring"] = v;
+    lightOverrides["--sidebar-active"] = v;
+    lightOverrides["--sidebar-active-foreground"] = contrastForeground(primaryParts);
+    lightOverrides["--brand-soft-hsl"] = softLight;
+
+    const topHex = branding.accentColor ?? `hsl(${primaryParts.h} ${primaryParts.s}% ${Math.min(primaryParts.l + 8, 52)}%)`;
+    const botHex = `hsl(${primaryParts.h} ${primaryParts.s}% ${Math.max(primaryParts.l - 7, 14)}%)`;
+    lightOverrides["--button-gradient"] = `linear-gradient(180deg, ${topHex}, ${botHex})`;
+    lightOverrides["--workspace-gradient"] = `linear-gradient(135deg, ${branding.primaryColor}, ${botHex})`;
+
+    darkOverrides["--primary"] = toVar(darkPrimary);
+    darkOverrides["--primary-foreground"] = contrastForeground(darkPrimary);
+    darkOverrides["--ring"] = toVar(darkPrimary);
+    darkOverrides["--sidebar-active"] = toVar(darkButton);
+    darkOverrides["--sidebar-active-foreground"] = "0 0% 100%";
+    darkOverrides["--brand-soft-hsl"] = softDark;
+    darkOverrides["--button-gradient"] = `linear-gradient(180deg, hsl(${darkButton.h} ${darkButton.s}% ${Math.min(darkButton.l + 6, 52)}%), hsl(${darkButton.h} ${darkButton.s}% ${Math.max(darkButton.l - 8, 22)}%))`;
+    darkOverrides["--workspace-gradient"] = `linear-gradient(135deg, hsl(${darkButton.h} ${darkButton.s}% ${darkButton.l}%), hsl(${darkButton.h} ${darkButton.s}% 14%))`;
   }
 
   if (branding.secondaryColor) {
     const parts = hexToHslParts(branding.secondaryColor);
     if (parts) {
-      overrides["--secondary"] = toVar(parts);
-      overrides["--secondary-foreground"] = contrastForeground(parts);
+      lightOverrides["--secondary"] = toVar(parts);
+      lightOverrides["--secondary-foreground"] = contrastForeground(parts);
     }
   }
 
-  if (branding.accentColor) {
-    const parts = hexToHslParts(branding.accentColor);
-    if (parts) {
-      overrides["--accent"] = toVar(parts);
-      overrides["--accent-foreground"] = contrastForeground(parts);
-    }
+  if (accentParts) {
+    const softAccentLight = `${accentParts.h} ${Math.min(accentParts.s, 55)}% 92%`;
+    const softAccentDark = `${accentParts.h} ${Math.min(accentParts.s, 42)}% 18%`;
+    lightOverrides["--accent"] = softAccentLight;
+    lightOverrides["--accent-foreground"] = `${accentParts.h} ${Math.min(accentParts.s, 60)}% 20%`;
+    lightOverrides["--brand-accent"] = toVar(accentParts);
+    darkOverrides["--accent"] = softAccentDark;
+    darkOverrides["--accent-foreground"] = `${accentParts.h} ${Math.min(accentParts.s, 60)}% 85%`;
+    darkOverrides["--brand-accent"] = toVar({ h: accentParts.h, s: Math.max(accentParts.s, 55), l: Math.max(accentParts.l, 56) });
   }
 
   if (branding.navigationColor) {
     const parts = hexToHslParts(branding.navigationColor);
     if (parts) {
-      overrides["--sidebar"] = toVar(parts);
+      const navCss = toVar(parts);
       const dark = parts.l < 50;
-      // Muted foreground + border derived from the nav color's own hue so the
-      // sidebar reads as one cohesive surface regardless of the chosen color.
-      overrides["--sidebar-foreground"] = dark
+      const fg = dark
         ? `${parts.h} ${Math.min(parts.s, 25)}% 75%`
         : `${parts.h} ${Math.min(parts.s, 30)}% 20%`;
-      overrides["--sidebar-border"] = dark
+      const border = dark
         ? `${parts.h} ${Math.min(parts.s, 30)}% ${Math.min(parts.l + 8, 30)}%`
         : `${parts.h} ${Math.min(parts.s, 30)}% ${Math.max(parts.l - 12, 60)}%`;
+      lightOverrides["--sidebar"] = navCss;
+      lightOverrides["--sidebar-foreground"] = fg;
+      lightOverrides["--sidebar-border"] = border;
+      darkOverrides["--sidebar"] = navCss;
+      darkOverrides["--sidebar-foreground"] = fg;
+      darkOverrides["--sidebar-border"] = border;
     }
   }
 
   if (branding.fontFamily) {
-    overrides["--font-sans"] = `"${branding.fontFamily}", system-ui, sans-serif`;
+    lightOverrides["--font-sans"] = `"${branding.fontFamily}", system-ui, sans-serif`;
   }
 
-  if (Object.keys(overrides).length === 0) return null;
+  if (Object.keys(lightOverrides).length === 0 && Object.keys(darkOverrides).length === 0) return null;
 
-  const css = `:root { ${Object.entries(overrides).map(([k, v]) => `${k}: ${v};`).join(" ")} }`;
+  const lightCss = Object.keys(lightOverrides).length
+    ? `:root { ${Object.entries(lightOverrides).map(([k, v]) => `${k}: ${v};`).join(" ")} }`
+    : "";
+  const darkCss = Object.keys(darkOverrides).length
+    ? `.dark { ${Object.entries(darkOverrides).map(([k, v]) => `${k}: ${v};`).join(" ")} }`
+    : "";
 
-  return <style dangerouslySetInnerHTML={{ __html: css }} />;
+  return <style dangerouslySetInnerHTML={{ __html: `${lightCss}\n${darkCss}` }} />;
 }
-
