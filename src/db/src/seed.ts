@@ -119,45 +119,45 @@ async function main() {
   }
   console.log("✓ Plans (Starter ₹499, Growth ₹1049, Customize ₹2999)");
 
-  // ── Module registry ($1/mo default per module) ────────────────────────────
+  // ── Module registry ($2.50/mo default per module) ─────────────────────────
   const coreModules = [
-    { moduleId: "branding",      manifest: { id: "branding",      name: "Branding",      version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 1, currencyOverrides: {} } }, isCore: "true" },
-    { moduleId: "landing-page",  manifest: { id: "landing-page",  name: "Landing Page",  version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 1, currencyOverrides: {} } }, isCore: "true" },
-    { moduleId: "audit",         manifest: { id: "audit",         name: "Audit Logs",    version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 1, currencyOverrides: {} } }, isCore: "true" },
-    { moduleId: "feature-flags", manifest: { id: "feature-flags", name: "Feature Flags", version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 1, currencyOverrides: {} } }, isCore: "true" },
-    { moduleId: "file-service",  manifest: { id: "file-service",  name: "File Service",  version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 1, currencyOverrides: {} } }, isCore: "true" },
-    { moduleId: "payments",      manifest: { id: "payments",      name: "Payments",      version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 1, currencyOverrides: {} } }, isCore: "true" },
-    { moduleId: "notifications", manifest: { id: "notifications", name: "Notifications", version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 1, currencyOverrides: {} } }, isCore: "true" },
-    { moduleId: "ai-gateway",    manifest: { id: "ai-gateway",    name: "AI Gateway",    version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 1, currencyOverrides: {} } }, isCore: "true" },
-    { moduleId: "support",       manifest: { id: "support",       name: "Support & Helpdesk", version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 1, currencyOverrides: {} } }, isCore: "true" },
+    { moduleId: "branding",      manifest: { id: "branding",      name: "Branding",      version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "true" },
+    { moduleId: "landing-page",  manifest: { id: "landing-page",  name: "Landing Page",  version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "true" },
+    { moduleId: "audit",         manifest: { id: "audit",         name: "Audit Logs",    version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "true" },
+    { moduleId: "feature-flags", manifest: { id: "feature-flags", name: "Feature Flags", version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "true" },
+    { moduleId: "file-service",  manifest: { id: "file-service",  name: "File Service",  version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "true" },
+    { moduleId: "payments",      manifest: { id: "payments",      name: "Payments",      version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "true" },
+    { moduleId: "notifications", manifest: { id: "notifications", name: "Notifications", version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "true" },
+    { moduleId: "ai-gateway",    manifest: { id: "ai-gateway",    name: "AI Gateway",    version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "true" },
+    { moduleId: "support",       manifest: { id: "support",       name: "Support & Helpdesk", version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "true" },
     { moduleId: "qk-enquiry",    manifest: { id: "qk-enquiry",    name: "Quickito: Enquiry & Quotation", version: "1.0.0", category: "vertical", navItems: [
       { id: "enquiries", label: "Enquiries", href: "/dashboard/enquiries", icon: "clipboard", requiredRole: "sales" },
       { id: "quotations", label: "Quotations", href: "/dashboard/quotations", icon: "file", requiredRole: "sales" },
-    ], pricing: { priceMonthlyUsd: 1, currencyOverrides: {} } }, isCore: "false" },
+    ], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "false" },
     { moduleId: "qk-inventory",  manifest: { id: "qk-inventory",  name: "Quickito: Inventory", version: "1.0.0", category: "vertical", navItems: [
       { id: "inventory", label: "Stock", href: "/dashboard/inventory", icon: "boxes", requiredRole: "store_keeper" },
       { id: "movements", label: "Movements", href: "/dashboard/inventory/movements", icon: "history", requiredRole: "store_keeper" },
-    ], pricing: { priceMonthlyUsd: 1, currencyOverrides: {} } }, isCore: "false" },
+    ], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "false" },
     { moduleId: "qk-bom",        manifest: { id: "qk-bom",        name: "Quickito: BoM & Process", version: "1.0.0", category: "vertical", navItems: [
       { id: "bom", label: "BoM", href: "/dashboard/bom", icon: "layers", requiredRole: "production_manager" },
       { id: "processes", label: "Processes", href: "/dashboard/bom/processes", icon: "workflow", requiredRole: "production_manager" },
       { id: "resources", label: "Machines & Tools", href: "/dashboard/bom/resources", icon: "wrench", requiredRole: "production_manager" },
-    ], pricing: { priceMonthlyUsd: 1, currencyOverrides: {} } }, isCore: "false" },
+    ], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "false" },
     { moduleId: "qk-sales",      manifest: { id: "qk-sales",      name: "Quickito: Sales Orders", version: "1.0.0", category: "vertical", navItems: [
       { id: "sales-orders", label: "Sales Orders", href: "/dashboard/sales-orders", icon: "shopping-cart", requiredRole: "sales" },
-    ], pricing: { priceMonthlyUsd: 1, currencyOverrides: {} } }, isCore: "false" },
+    ], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "false" },
     { moduleId: "qk-purchase",   manifest: { id: "qk-purchase",   name: "Quickito: Purchase", version: "1.0.0", category: "vertical", navItems: [
       { id: "purchase-requests", label: "Purchase Requests", href: "/dashboard/purchase/requests", icon: "clipboard-list", requiredRole: "purchase" },
       { id: "purchase-orders", label: "Purchase Orders", href: "/dashboard/purchase/orders", icon: "shopping-bag", requiredRole: "purchase" },
       { id: "approvals", label: "PO Approvals", href: "/dashboard/purchase/approvals", icon: "check-circle", requiredRole: "purchase" },
       { id: "grn", label: "Goods Receipt", href: "/dashboard/purchase/grn", icon: "package-check", requiredRole: "purchase" },
-    ], pricing: { priceMonthlyUsd: 1, currencyOverrides: {} } }, isCore: "false" },
+    ], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "false" },
     { moduleId: "qk-billing",    manifest: { id: "qk-billing",    name: "Quickito: Billing & Dispatch", version: "1.0.0", category: "vertical", navItems: [
       { id: "invoices",   label: "Invoices",   href: "/dashboard/billing/invoices",   icon: "file-text", requiredRole: "sales" },
       { id: "deliveries", label: "Deliveries", href: "/dashboard/billing/deliveries", icon: "truck",     requiredRole: "store_keeper" },
       { id: "dispatches", label: "Dispatches", href: "/dashboard/billing/dispatches", icon: "package",   requiredRole: "store_keeper" },
-    ], pricing: { priceMonthlyUsd: 1, currencyOverrides: {} } }, isCore: "false" },
-    { moduleId: "qk-compliance", manifest: { id: "qk-compliance", name: "Quickito: GST / E-invoice", version: "1.0.0", category: "vertical", navItems: [], pricing: { priceMonthlyUsd: 1, currencyOverrides: {} } }, isCore: "false" },
+    ], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "false" },
+    { moduleId: "qk-compliance", manifest: { id: "qk-compliance", name: "Quickito: GST / E-invoice", version: "1.0.0", category: "vertical", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "false" },
   ];
   for (const mod of coreModules) {
     const existingMod = await db.query.moduleRegistry.findFirst({

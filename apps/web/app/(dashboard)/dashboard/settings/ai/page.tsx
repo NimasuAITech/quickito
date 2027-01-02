@@ -1,4 +1,4 @@
-import { requireTenantContext } from "@/lib/tenant";
+import { requireTenantContext, getTenantAiConfig } from "@/lib/tenant";
 import { requireSession } from "@/lib/session";
 import { AiSettingsForm } from "./ai-settings-form";
 
@@ -20,15 +20,10 @@ export default async function AiSettingsPage() {
     session.tenantUser.tenantRole === "owner" ||
     session.tenantUser.tenantRole === "admin";
 
-  const meta = (tenant.metadata ?? {}) as Record<string, unknown>;
-  const aiConfig = (meta.aiConfig ?? {}) as {
-    baseUrl?: unknown;
-    model?: unknown;
-    apiKey?: unknown;
-  };
-  const initialBaseUrl = typeof aiConfig.baseUrl === "string" ? aiConfig.baseUrl : "";
-  const initialModel = typeof aiConfig.model === "string" ? aiConfig.model : "";
-  const rawKey = typeof aiConfig.apiKey === "string" ? aiConfig.apiKey : "";
+  const aiConfig = await getTenantAiConfig(tenant.id);
+  const initialBaseUrl = aiConfig.baseUrl ?? "";
+  const initialModel = aiConfig.model ?? "";
+  const rawKey = aiConfig.apiKey ?? "";
 
   return (
     <div className="max-w-3xl">
@@ -39,8 +34,8 @@ export default async function AiSettingsPage() {
       <AiSettingsForm
         initialBaseUrl={initialBaseUrl}
         initialModel={initialModel}
-        initialApiKey={isAdmin ? rawKey : ""}
         initialHasApiKey={rawKey.length > 0}
+        initialApiKeyHint={rawKey.length >= 4 ? rawKey.slice(-4) : ""}
         isAdmin={isAdmin}
       />
     </div>

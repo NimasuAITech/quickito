@@ -3,9 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Button } from "@nimasu/ui";
+import { Button, PageHeader } from "@nimasu/ui";
 import { ArrowLeft } from "lucide-react";
-import { PageHeader } from "./page-header";
 import { AiImportButton, type ExtractionCandidate } from "./ai-import-button";
 import type { DocType } from "../ai/extraction-schemas";
 

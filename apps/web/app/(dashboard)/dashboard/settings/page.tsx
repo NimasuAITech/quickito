@@ -1,4 +1,4 @@
-import { requireTenantContext } from "@/lib/tenant";
+import { requireTenantContext, getTenantMetadata } from "@/lib/tenant";
 import { requireSession } from "@/lib/session";
 import { withTenant, qkWarehouses } from "@nimasu/qk-db";
 import { asc, desc, eq } from "drizzle-orm";
@@ -15,7 +15,7 @@ export default async function GeneralSettingsPage() {
     session.tenantUser.tenantRole === "owner" ||
     session.tenantUser.tenantRole === "admin";
 
-  const meta = (tenant.metadata ?? {}) as Record<string, unknown>;
+  const meta = await getTenantMetadata(tenant.id);
   const currency = typeof meta.currency === "string" ? meta.currency : "INR";
   const country = typeof meta.country === "string" ? meta.country : "IN";
 

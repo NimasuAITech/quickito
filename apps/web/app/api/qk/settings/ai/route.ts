@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { invalidateTenantCache } from "@nimasu/core-tenant";
 import { logAuditEvent } from "@/lib/audit";
 import { withApiGuard } from "@/lib/api-handler";
+import { encryptAiKey } from "@nimasu/platform-ai-gateway";
 
 export const PATCH = withApiGuard(async (req: NextRequest) => {
   const [tenant, { tenantUser }] = await Promise.all([
@@ -44,7 +45,7 @@ export const PATCH = withApiGuard(async (req: NextRequest) => {
   if (body.clearApiKey) {
     delete nextAiConfig.apiKey;
   } else if (typeof body.apiKey === "string" && body.apiKey.trim()) {
-    nextAiConfig.apiKey = body.apiKey.trim();
+    nextAiConfig.apiKey = await encryptAiKey(body.apiKey.trim());
   }
 
   await db

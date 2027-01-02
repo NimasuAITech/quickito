@@ -2,10 +2,20 @@
 // import server/DB code. Client components in modules import from here
 // (@nimasu/qk-shared/ui-kit) instead of the main ./ui barrel, which also
 // re-exports the server-coupled DashboardHome (pulls qk-db → node:crypto).
-export { Sheet, SheetHeader, SheetBody, SheetFooter } from "../ui/sheet";
-export { CtaButton, CtaLink, ctaClassName, type CtaVariant, type CtaButtonProps, type CtaLinkProps } from "../ui/cta-button";
-export { Stepper, type Step } from "../ui/stepper";
-export { PageHeader } from "../ui/page-header";
+export {
+  Sheet,
+  SheetHeader,
+  SheetBody,
+  SheetFooter,
+  Stepper,
+  type Step,
+  PageHeader,
+  CtaButton,
+  ctaClassName,
+  type CtaVariant,
+  type CtaButtonProps,
+} from "@nimasu/ui";
+export { CtaLink, type CtaLinkProps } from "../ui/cta-button";
 export { DataTable, type Column } from "../ui/data-table";
 export { ViewTabs, ComingSoonView, type ViewDef } from "../ui/view-tabs";
 export { TimelineGrid, TimelineProvider, useTimelineEnabled, toTimelineItems, type TimelineItem } from "../ui/timeline-grid";

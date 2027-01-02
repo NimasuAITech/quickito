@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireTenantContext } from "@/lib/tenant";
+import { requireTenantContext, getTenantAiConfig } from "@/lib/tenant";
 import { requireSession } from "@/lib/session";
 import {
   can,
@@ -162,11 +162,7 @@ export const POST = withApiGuard(async (req: NextRequest) => {
       const { messages, truncated } = buildExtractionPrompt(schema, text);
       if (truncated) warnings.push("The file was long and only its first part was decoded.");
 
-      const aiCfg = ((tenant.metadata as Record<string, unknown> | undefined)?.aiConfig ?? {}) as {
-        baseUrl?: string;
-        model?: string;
-        apiKey?: string;
-      };
+      const aiCfg = await getTenantAiConfig(tenant.id);
 
       const aiRes = await callModel(messages, {
         tenantId: tenant.id,

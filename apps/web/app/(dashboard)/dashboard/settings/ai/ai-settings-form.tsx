@@ -7,22 +7,23 @@ import { Loader2, Check, Eye, EyeOff } from "lucide-react";
 export function AiSettingsForm({
   initialBaseUrl = "",
   initialModel = "",
-  initialApiKey = "",
   initialHasApiKey = false,
+  initialApiKeyHint = "",
   isAdmin,
 }: {
   initialBaseUrl?: string;
   initialModel?: string;
-  initialApiKey?: string;
   initialHasApiKey?: boolean;
+  initialApiKeyHint?: string;
   isAdmin: boolean;
 }) {
   const router = useRouter();
   const [baseUrl, setBaseUrl] = useState(initialBaseUrl);
   const [model, setModel] = useState(initialModel);
-  const [apiKey, setApiKey] = useState(initialApiKey);
+  const [apiKey, setApiKey] = useState("");
   const [showApiKey, setShowApiKey] = useState(false);
   const [hasApiKey, setHasApiKey] = useState(initialHasApiKey);
+  const [clearApiKey, setClearApiKey] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,8 +41,8 @@ export function AiSettingsForm({
         body: JSON.stringify({
           baseUrl: baseUrl.trim(),
           model: model.trim(),
-          apiKey: trimmedKey,
-          clearApiKey: trimmedKey.length === 0,
+          ...(trimmedKey ? { apiKey: trimmedKey } : {}),
+          ...(clearApiKey ? { clearApiKey: true } : {}),
         }),
       });
       const json = (await res.json()) as { error?: string };
@@ -49,7 +50,14 @@ export function AiSettingsForm({
         setError(json.error ?? "Failed to save AI configuration");
         return;
       }
-      setHasApiKey(trimmedKey.length > 0);
+      if (trimmedKey) {
+        setHasApiKey(true);
+        setApiKey("");
+        setClearApiKey(false);
+      } else if (clearApiKey) {
+        setHasApiKey(false);
+        setClearApiKey(false);
+      }
       setSaved(true);
       router.refresh();
     } catch {
@@ -104,16 +112,17 @@ export function AiSettingsForm({
             <label className="block text-sm font-medium text-foreground">
               API key
             </label>
-            {isAdmin && hasApiKey && apiKey && (
+            {isAdmin && hasApiKey && !clearApiKey && (
               <button
                 type="button"
                 onClick={() => {
+                  setClearApiKey(true);
                   setApiKey("");
                   setSaved(false);
                 }}
                 className="text-xs text-muted-foreground hover:text-destructive"
               >
-                Clear
+                Clear key
               </button>
             )}
           </div>
@@ -124,10 +133,17 @@ export function AiSettingsForm({
               value={isAdmin ? apiKey : hasApiKey ? "••••••••••••" : ""}
               onChange={(e) => {
                 setApiKey(e.target.value);
+                setClearApiKey(false);
                 setSaved(false);
               }}
               readOnly={!isAdmin}
-              placeholder="Enter API key"
+              placeholder={
+                clearApiKey
+                  ? "Key will be cleared on save"
+                  : hasApiKey
+                    ? `Encrypted & stored (••••${initialApiKeyHint}) — enter to replace`
+                    : "Enter API key"
+              }
               className="w-full border border-border bg-background text-foreground rounded-lg pl-3 pr-10 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-ring read-only:bg-muted read-only:text-muted-foreground"
             />
             {isAdmin && (
