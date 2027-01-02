@@ -11,12 +11,14 @@ export function QuickitoDashboard({
   tenantRole = "member",
   isAdmin,
   summary,
+  insights,
 }: {
   tenant: TenantContext;
   userName: string;
   tenantRole?: string;
   isAdmin: boolean;
   summary: QkSetupSummary;
+  insights?: React.ReactNode;
 }) {
   const now = new Date();
 
@@ -58,6 +60,8 @@ export function QuickitoDashboard({
         <StatCard label="Warehouses" value={summary.warehouseCount} icon={Warehouse} accent="emerald" description="Stock locations" />
         <StatCard label="Active Modules" value={tenant.activeModules.length} icon={ClipboardList} accent="amber" description="Installed & enabled" />
       </div>
+
+      {insights}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <SectionCard title={`Setup checklist · ${doneCount}/${checklist.length}`} icon={Building2}>

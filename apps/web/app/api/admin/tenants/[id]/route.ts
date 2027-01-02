@@ -1,3 +1,4 @@
+import { requirePlatformAdmin } from "@/lib/platform-admin";
 import { NextRequest, NextResponse } from "next/server";
 import { db, tenants, tenantModules } from "@nimasu/db-core";
 import { eq, and } from "drizzle-orm";
@@ -8,6 +9,7 @@ import { withApiGuard } from "@/lib/api-handler";
 const VALID_STATUSES = ["trial", "active", "suspended", "cancelled"] as const;
 
 export const PATCH = withApiGuard(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
+  await requirePlatformAdmin();
   const { id } = await params;
   const body = (await req.json()) as {
     status?: string;

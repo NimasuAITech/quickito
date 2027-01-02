@@ -1,3 +1,4 @@
+import { awaitingApproval } from "./approval";
 import { headers } from "next/headers";
 import { auth } from "@nimasu/auth/server";
 import { db } from "@/lib/active-db";
@@ -35,6 +36,10 @@ export async function requireSession(): Promise<{
 
   if (!membership) {
     throw new Error("Forbidden: not a member of this tenant");
+  }
+
+  if (await awaitingApproval(tenant.id)) {
+    throw new Error("Forbidden: trial awaiting approval");
   }
 
   const tenantUser: TenantUser = {

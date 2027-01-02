@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { requirePlatformAdmin } from "@/lib/platform-admin";
 import { db, tenants } from "@nimasu/db-core";
 import { desc } from "drizzle-orm";
 import type { Metadata } from "next";
@@ -7,6 +9,7 @@ import { TenantsClient, type AdminTenantRow } from "./tenants-client";
 export const metadata: Metadata = { title: "Super Admin — Tenants" };
 
 export default async function SuperAdminTenantsPage() {
+  await requirePlatformAdmin().catch(() => notFound());
   const [allTenants, allModules] = await Promise.all([
     db.query.tenants.findMany({ orderBy: [desc(tenants.createdAt)], limit: 100 }),
     listModulePricing(),

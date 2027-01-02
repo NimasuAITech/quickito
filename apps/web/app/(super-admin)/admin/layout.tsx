@@ -1,18 +1,20 @@
+import { notFound } from "next/navigation";
+import { requirePlatformAdmin } from "@/lib/platform-admin";
 import Link from "next/link";
 
-export default function SuperAdminLayout({
+export default async function SuperAdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  await requirePlatformAdmin().catch(() => notFound());
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="h-14 border-b border-border bg-card px-6 flex items-center justify-between">
         <div className="flex items-center gap-6">
           <Link href="/admin/tenants" className="font-bold text-sm tracking-tight flex items-center gap-2">
-            <span className="qk-brand-mark w-6 h-6 rounded-md grid place-items-center text-white text-xs">
-              Q
-            </span>
+            <img src="/assets/quickito-logo.svg" alt="" className="w-6 h-6 object-contain" />
             Quickito Platform Admin
           </Link>
           <nav className="flex items-center gap-4 text-xs font-semibold">

@@ -1,5 +1,6 @@
 "use client";
 
+import { siteTheme } from "@/lib/site-theme";
 import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -47,13 +48,11 @@ function ResetPasswordForm() {
   }
 
   return (
-    <div className="min-h-screen flex">
+    <div className={`${siteTheme} min-h-screen flex bg-background`}>
       {/* Left panel */}
       <div className="hidden lg:flex flex-col w-1/2 bg-brand-gradient p-12 text-white">
         <div className="flex items-center gap-3 mb-auto">
-          <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center font-bold text-lg">
-            Q
-          </div>
+          <img src="/assets/quickito-logo.svg" alt="" className="w-8 h-8 object-contain" />
           <span className="font-semibold text-lg">Quickito</span>
         </div>
         <div>

@@ -1,9 +1,12 @@
+import { randomInt } from "node:crypto";
+import { sendSignupEmails } from "@/lib/signup-email";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@nimasu/auth/server";
 import {
   db,
   tenants,
   tenantModules,
+  featureFlagDefinitions,
   featureFlagOverrides,
   memberships,
   plans,
@@ -27,28 +30,15 @@ const CORE_MODULE_IDS = [
 // Flags switched on for the trial (the shipped qk modules).
 const TRIAL_FLAGS = ["qk:enquiry", "qk:inventory", "qk:bom", "qk:sales", "qk:purchase"];
 
+const APPROVAL_MINUTES = 15;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function slugify(input: string): string {
-  return input
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40) || "tenant";
-}
 
 // Find a slug not already taken, appending -2, -3, … on collision.
-async function uniqueSlug(base: string): Promise<string> {
-  let candidate = base;
-  let n = 1;
-  // Bounded loop — slug space is effectively unlimited for a human company name.
-  while (true) {
-    const existing = await db.query.tenants.findFirst({ where: eq(tenants.slug, candidate) });
-    if (!existing) return candidate;
-    n += 1;
-    candidate = `${base}-${n}`;
-  }
+/** Random 10-character subdomain; the alphabet is lowercase because hostnames ignore case. */
+function newSlug(): string {
+  const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  return Array.from({ length: 10 }, () => chars[randomInt(chars.length)]).join("");
 }
 
 export async function POST(req: NextRequest) {
@@ -83,7 +73,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "An account with this email already exists" }, { status: 409 });
     }
 
-    const slug = await uniqueSlug(slugify(companyName));
+    const slug = newSlug();
     const geo = detectGeoFromHeaders(req.headers);
     const country = body.country?.trim().toUpperCase() || geo.country;
     const currency = body.currency?.trim().toUpperCase() || geo.currency;
@@ -109,7 +99,7 @@ export async function POST(req: NextRequest) {
             planId: starterPlan?.id ?? null,
             status: "trial",
             trialEndsAt,
-            metadata: { vertical: "quickito", country, currency },
+            metadata: { vertical: "quickito", country, currency, autoApproveAt: new Date(Date.now() + APPROVAL_MINUTES * 60_000).toISOString() },
           })
           .returning();
         if (!tenant) throw new Error("Failed to create tenant");
@@ -148,7 +138,8 @@ export async function POST(req: NextRequest) {
           })
         ).onConflictDoNothing();
 
-        // 3. Enable trial feature flags
+        // 3. Enable trial feature flags (overrides need a matching definition)
+        await tx.insert(featureFlagDefinitions).values(TRIAL_FLAGS.map((flag) => ({ flag }))).onConflictDoNothing();
         await tx.insert(featureFlagOverrides).values(
           TRIAL_FLAGS.map((flag) => ({ tenantId, flag, value: true }))
         ).onConflictDoNothing();
@@ -179,6 +170,8 @@ export async function POST(req: NextRequest) {
 
     const domain = env.PLATFORM_DOMAIN ?? "localhost:3000";
     const loginUrl = `${domain.includes("localhost") ? "http" : "https"}://${slug}.${domain}/sign-in`;
+
+    await sendSignupEmails({ email, companyName, loginUrl, minutes: APPROVAL_MINUTES });
 
     return NextResponse.json({ data: { slug, loginUrl } }, { status: 201 });
   } catch (err) {

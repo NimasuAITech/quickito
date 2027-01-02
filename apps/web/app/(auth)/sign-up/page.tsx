@@ -1,5 +1,6 @@
 "use client";
 
+import { siteTheme } from "@/lib/site-theme";
 import { useState } from "react";
 import Link from "next/link";
 import { signUp } from "@nimasu/auth/client";
@@ -44,11 +45,9 @@ export default function SignUpPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-brand-soft dark:bg-background p-6">
-      <div className="w-full max-w-md rounded-2xl border border-border/50 bg-card shadow-soft-md p-8">
-        <div className="w-10 h-10 rounded-xl bg-brand-gradient flex items-center justify-center text-white font-bold mb-5">
-          Q
-        </div>
+    <div className={`${siteTheme} qk-dark min-h-screen flex items-center justify-center p-6`}>
+      <div className="qk-site w-full max-w-md rounded-2xl border border-border/50 bg-card shadow-soft-md p-8">
+        <img src="/assets/quickito-logo.svg" alt="" className="w-10 h-10 mb-5 object-contain" />
         <h1 className="text-2xl font-bold text-foreground mb-1.5">
           Create your Quickito account
         </h1>

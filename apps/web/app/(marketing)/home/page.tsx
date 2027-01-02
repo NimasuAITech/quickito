@@ -1,4 +1,7 @@
+import { siteTheme } from "@/lib/site-theme";
+import type { Metadata } from "next";
 import Link from "next/link";
+import { LiveCards } from "./LiveCards";
 import {
   Factory,
   ClipboardList,
@@ -15,6 +18,10 @@ import {
   ArrowRight,
   Check,
 } from "lucide-react";
+
+export const metadata: Metadata = {
+  icons: { icon: [{ url: "/assets/quickito-logo.svg", type: "image/svg+xml" }] },
+};
 
 // The modules Quickito ships, phase by phase (see the vertical roadmap).
 const MODULES = [
@@ -119,14 +126,12 @@ const PLANS = [
 
 export default function MarketingPage() {
   return (
-    <main className="min-h-screen bg-background">
+    <main className={`${siteTheme} min-h-screen bg-background`}>
       {/* Nav */}
-      <nav className="border-b border-border/50 bg-card/80 backdrop-blur-sm sticky top-0 z-10">
+      <nav className="qk-dark border-b border-border/50 sticky top-0 z-10">
         <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-brand-gradient flex items-center justify-center text-white font-bold text-sm">
-              Q
-            </div>
+            <img src="/assets/quickito-logo.svg" alt="" className="w-7 h-7 object-contain" />
             <span className="font-semibold text-foreground">Quickito</span>
           </div>
           <div className="flex items-center gap-3">
@@ -141,7 +146,7 @@ export default function MarketingPage() {
       </nav>
 
       {/* Hero */}
-      <section className="max-w-6xl mx-auto px-6 pt-24 pb-16 text-center">
+      <section className="qk-dark qk-band max-w-6xl mx-auto px-6 pt-24 pb-16 text-center">
         <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 text-sm font-medium text-primary mb-8">
           <Factory className="h-3.5 w-3.5" />
           Manufacturing ERP for growing factories
@@ -183,6 +188,12 @@ export default function MarketingPage() {
         </div>
       </section>
 
+      <section className="qk-dark qk-band mx-auto mb-16 max-w-6xl px-6 pb-16">
+        <div className="rounded-3xl bg-[#12231a] p-5 text-[#f2f8f3] sm:p-8">
+          <LiveCards />
+        </div>
+      </section>
+
       {/* Roles */}
       <section className="max-w-6xl mx-auto px-6 pb-16">
         <div className="text-center mb-8">
@@ -208,7 +219,7 @@ export default function MarketingPage() {
       </section>
 
       {/* Modules grid */}
-      <section className="bg-brand-soft dark:bg-card/30 py-16">
+      <section className="qk-dark bg-brand-soft py-16">
         <div className="max-w-6xl mx-auto px-6">
           <div className="text-center mb-12">
             <h2 className="text-3xl font-bold text-foreground">One system, every workflow</h2>
@@ -349,12 +360,10 @@ export default function MarketingPage() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-border/50 py-8">
+      <footer className="qk-dark border-t border-border/50 py-8">
         <div className="max-w-6xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-md bg-brand-gradient flex items-center justify-center text-white font-bold text-xs">
-              Q
-            </div>
+            <img src="/assets/quickito-logo.svg" alt="" className="w-6 h-6 object-contain" />
             <span className="text-sm text-muted-foreground">Quickito</span>
           </div>
           <p className="text-sm text-muted-foreground">

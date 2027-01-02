@@ -129,7 +129,7 @@ export function BrandBar({
         </button>
 
         <Link
-          href="/"
+          href="/?landing=1"
           target="_blank"
           rel="noopener noreferrer"
           title="Open landing page"

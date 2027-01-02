@@ -1,3 +1,4 @@
+import { awaitingApproval } from "@/lib/approval";
 import type { ModuleManifest } from "@nimasu/types";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
@@ -33,6 +34,10 @@ export default async function DashboardLayout({
 
   if (!tenant) {
     redirect("/sign-in");
+  }
+
+  if (await awaitingApproval(tenant.id)) {
+    redirect("/pending");
   }
 
   const sessionResult = await requireSession().catch(() => null);

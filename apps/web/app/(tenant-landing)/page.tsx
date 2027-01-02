@@ -7,11 +7,13 @@ import { eq } from "drizzle-orm";
 import type { StaticLandingConfig } from "@/app/api/v1/settings/landing/route";
 import { TenantLandingView } from "./tenant-landing-view";
 
-export default async function TenantLandingPage() {
+export default async function TenantLandingPage({ searchParams }: { searchParams: Promise<{ landing?: string }> }) {
+  // The header logo asks for a landing page, so never send it to sign-in (and on to the dashboard).
+  const fallback = (await searchParams).landing ? "/home" : "/sign-in";
   const tenant = await getTenantContext();
 
   if (!tenant || !tenant.activeModules.includes("landing-page")) {
-    redirect("/sign-in");
+    redirect(fallback);
   }
 
   const [config, branding, tenantRow] = await Promise.all([
@@ -21,7 +23,7 @@ export default async function TenantLandingPage() {
   ]);
 
   if (!config?.published) {
-    redirect("/sign-in");
+    redirect(fallback);
   }
 
   const meta = (tenantRow?.metadata ?? {}) as Record<string, unknown>;

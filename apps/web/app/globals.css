@@ -383,3 +383,27 @@ button[data-busy] { opacity: 0.5; cursor: wait; }
 
 /* Dropdown arrow: vertically centred with space on the right. */
 select:not([multiple]) { appearance: none; padding-right: 2.5rem !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.75rem center; background-size: 1rem; }
+
+/* Public pages. night #0a100d, ink #12231a, frost #f2f8f3, paper #f5f8f3, mint #80dfb0, muted #4b6053 */
+.qk-site, .dark .qk-site {
+  --background: 96 26% 96%; --foreground: 148 32% 11%; --card: 0 0% 100%;
+  --primary: 148 32% 11%; --primary-foreground: 130 30% 96%;
+  --muted-foreground: 143 12% 34%; --border: 145 15% 85%;
+  --button-gradient: linear-gradient(135deg, #12231a, #0a100d);
+  color: #12231a;
+}
+.qk-site :is(h1, h2, h3) { font-family: var(--font-space), sans-serif; letter-spacing: -0.02em; }
+.qk-site :is(a, button, input, select):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* Dark-green highlight areas (reference night and ink). */
+.qk-site.qk-dark, .qk-site .qk-dark, .dark .qk-site .qk-dark {
+  --background: 150 23% 5%; --foreground: 130 30% 96%; --card: 148 32% 11%;
+  --primary: 150 60% 69%; --primary-foreground: 150 23% 5%;
+  --muted-foreground: 135 12% 72%; --border: 148 22% 22%; --muted: 148 25% 16%;
+  color: #f2f8f3; background-color: #0a100d;
+}
+.qk-site .bg-brand-soft { background-image: none; background-color: #e9f3ec; }
+.qk-site .qk-dark.bg-brand-soft { background-color: #12231a; --card: 150 23% 5%; }
+.qk-site .bg-brand-gradient { color: #f2f8f3; }
+/* Lets a centred, fixed-width section paint its colour edge to edge. */
+.qk-band { box-shadow: 0 0 0 100vmax #0a100d; clip-path: inset(0 -100vmax); }
