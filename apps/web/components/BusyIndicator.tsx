@@ -12,7 +12,6 @@ export function BusyIndicator() {
   const pathname = usePathname();
   const [active, setActive] = useState(0);
   const [navPending, setNavPending] = useState(false);
-  const [slow, setSlow] = useState(false);
   const [topOffset, setTopOffset] = useState(0);
   const [mounted, setMounted] = useState(false);
 
@@ -93,15 +92,6 @@ export function BusyIndicator() {
 
   const isBusy = active > 0 || navPending;
 
-  useEffect(() => {
-    if (!isBusy) {
-      setSlow(false);
-      return;
-    }
-    const t = setTimeout(() => setSlow(true), 1500);
-    return () => clearTimeout(t);
-  }, [isBusy]);
-
   if (!mounted || !isBusy) return null;
 
   return createPortal(
@@ -115,11 +105,6 @@ export function BusyIndicator() {
       <div className="h-[3px] w-full bg-[#08775b]/15 overflow-hidden">
         <div className="qk-progress-indeterminate h-full bg-gradient-to-r from-[#0ca77d] via-[#35d399] to-[#08775b]" />
       </div>
-      {slow && (
-        <div className="mx-auto mt-1 w-fit rounded-full border border-[#08775b]/25 bg-card/95 backdrop-blur-sm px-3 py-0.5 text-[10px] font-semibold text-foreground shadow-sm">
-          Waiting for server / cache…
-        </div>
-      )}
     </div>,
     document.body
   );

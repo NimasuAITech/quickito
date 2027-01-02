@@ -13,6 +13,7 @@ import { extractText } from "@/lib/ai/extract-text";
 import { withApiGuard } from "@/lib/api-handler";
 
 export const runtime = "nodejs";
+export const maxDuration = 300;
 
 const DOC_PERMISSION: Record<DocType, QkAction> = {
   sales_inquiry: "qk:enquiry:create",
@@ -56,10 +57,19 @@ export const POST = withApiGuard(async (req: NextRequest) => {
   const { messages, truncated } = buildExtractionPrompt(schema, text);
   if (truncated) warnings.push("The document was long and only its first part was read.");
 
+  const aiCfg = ((tenant.metadata as Record<string, unknown> | undefined)?.aiConfig ?? {}) as {
+    baseUrl?: string;
+    model?: string;
+    apiKey?: string;
+  };
+
   const result = await callModel(messages, {
     tenantId: tenant.id,
     moduleId: "qk-ai-extract",
     userId: qkUser.id,
+    baseUrl: aiCfg.baseUrl,
+    model: aiCfg.model,
+    apiKey: aiCfg.apiKey,
     temperature: 0,
   });
 
@@ -76,5 +86,5 @@ export const POST = withApiGuard(async (req: NextRequest) => {
   return NextResponse.json({
     data: { fields, confidence, warnings: [...warnings, ...parseWarnings], aiAvailable: true },
   });
-});
+}, { noTimeout: true });
 

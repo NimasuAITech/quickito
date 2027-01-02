@@ -1,7 +1,7 @@
 "use client";
 
 import { StatCard, Button } from "@nimasu/ui";
-import { PageHeader, DataTable, ViewTabs, StatusBadge, moneyInr, dateShort, type Column, type StatusTone } from "@nimasu/qk-shared/ui-kit";
+import { PageHeader, DataTable, ViewTabs, AIInsightBanner, StatusBadge, moneyInr, dateShort, type Column, type StatusTone } from "@nimasu/qk-shared/ui-kit";
 import { ShoppingBag, IndianRupee, Clock, Truck, Sparkles } from "lucide-react";
 import Link from "next/link";
 import type { PurchaseOrderRow, QkPurchaseMetrics, SupplierOption, ItemOption } from "../index";
@@ -98,6 +98,22 @@ export function PurchaseOrderListView({
         <StatCard label="Total POs" value={orders.length} icon={ShoppingBag} accent="indigo" />
         <StatCard label="Received" value={orders.filter((o) => o.status === "received").length} icon={Truck} accent="sky" />
       </div>
+
+      <AIInsightBanner
+        moduleKey="purchase_orders"
+        snapshot={{
+          total: orders.length,
+          pendingApprovalCount: metrics.pendingApprovalCount,
+          rows: orders.slice(0, 10).map((o) => ({
+            id: o.id,
+            poNo: o.poNo,
+            supplierName: o.supplierName,
+            status: o.status,
+            grandTotal: o.grandTotal,
+            expectedBy: o.expectedBy,
+          })),
+        }}
+      />
 
       <ViewTabs views={[{ id: "table", label: "Table", content: table }]} />
     </div>

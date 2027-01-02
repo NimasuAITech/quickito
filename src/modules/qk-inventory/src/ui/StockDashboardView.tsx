@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { StatCard } from "@nimasu/ui";
-import { PageHeader, DataTable, ViewTabs, moneyInr, type Column } from "@nimasu/qk-shared/ui-kit";
+import { PageHeader, DataTable, ViewTabs, AIInsightBanner, moneyInr, type Column } from "@nimasu/qk-shared/ui-kit";
 import { Boxes, IndianRupee, AlertTriangle, Package } from "lucide-react";
 import type { StockBalanceRow, WarehouseOption, ItemOption, ReasonOption, QkInventoryMetrics } from "../index";
 import { StockAdjustForm } from "./StockAdjustForm";
@@ -108,6 +108,23 @@ export function StockDashboardView({
         <StatCard label="Below reorder" value={metrics.belowReorderCount} icon={AlertTriangle} accent="amber" description="Items under reorder level" />
         <StatCard label="Top mover" value={metrics.topMovers[0]?.itemName ?? "—"} icon={Boxes} accent="indigo" description="Last 30 days" />
       </div>
+
+      <AIInsightBanner
+        moduleKey="inventory"
+        snapshot={{
+          totalSkus: metrics.totalSkusInStock,
+          belowReorderCount: metrics.belowReorderCount,
+          rows: balances.slice(0, 10).map((b) => ({
+            itemId: b.itemId,
+            itemCode: b.itemCode,
+            itemName: b.itemName,
+            availableQty: b.availableQty,
+            reorderLevel: b.reorderLevel,
+            belowReorder: b.belowReorder,
+          })),
+        }}
+        fallbackHref="/dashboard/inventory/movements"
+      />
 
       <ViewTabs
         views={[{ id: "table", label: "Table", content: table }]}

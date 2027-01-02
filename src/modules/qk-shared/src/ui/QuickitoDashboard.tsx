@@ -3,15 +3,18 @@ import { StatCard, SectionCard } from "@nimasu/ui";
 import { Building2, Package, Users, Warehouse, ArrowRight, FileText, ClipboardList } from "lucide-react";
 import type { TenantContext } from "@nimasu/types";
 import type { QkSetupSummary } from "../dashboard";
+import { AIInsightBanner } from "./ai-insight-banner";
 
 export function QuickitoDashboard({
   tenant,
   userName,
+  tenantRole = "member",
   isAdmin,
   summary,
 }: {
   tenant: TenantContext;
   userName: string;
+  tenantRole?: string;
   isAdmin: boolean;
   summary: QkSetupSummary;
 }) {
@@ -36,6 +39,18 @@ export function QuickitoDashboard({
           {" · "}Manufacturing Resource Planner
         </p>
       </div>
+
+      <AIInsightBanner
+        moduleKey="home"
+        snapshot={{
+          tenantRole,
+          hasCompanyProfile: summary.hasCompanyProfile,
+          hasGstin: summary.hasGstin,
+          itemCount: summary.itemCount,
+          partyCount: summary.partyCount,
+          warehouseCount: summary.warehouseCount,
+        }}
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard label="Items" value={summary.itemCount} icon={Package} accent="indigo" description="Item master" />

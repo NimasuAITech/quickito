@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@nimasu/ui";
+import { CtaButton } from "@nimasu/qk-shared/ui-kit";
 
 // Approval + lifecycle actions on a PO detail page. The server enforces the real
 // state machine; this only surfaces the actions valid for the current status + role.
@@ -44,16 +44,16 @@ export function PurchaseOrderStatusActions({
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {canSubmitNow && (
-          <Button size="sm" disabled={busy} onClick={() => post("submit")} data-track="purchase-order:submit">
+          <CtaButton variant="primary" disabled={busy} onClick={() => post("submit")} data-track="purchase-order:submit">
             {status === "rejected" ? "Re-submit" : "Submit for approval"}
-          </Button>
+          </CtaButton>
         )}
         {canDecideNow && (
           <>
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => post("decision", { decision: "approved" })} data-track="purchase-order:approve">Approve</Button>
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => post("decision", { decision: "rejected" })} data-track="purchase-order:reject">Reject</Button>
+            <CtaButton variant="secondary" disabled={busy} onClick={() => post("decision", { decision: "approved" })} data-track="purchase-order:approve">Approve</CtaButton>
+            <CtaButton variant="danger" disabled={busy} onClick={() => post("decision", { decision: "rejected" })} data-track="purchase-order:reject">Reject</CtaButton>
           </>
         )}
       </div>

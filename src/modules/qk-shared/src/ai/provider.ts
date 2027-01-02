@@ -28,19 +28,25 @@ export interface CallModelResult {
 
 type Mode = "local" | "gateway" | "off";
 
-function resolveMode(): Mode {
+function resolveMode(opts?: Pick<CallModelOpts, "baseUrl" | "apiKey">): Mode {
   const explicit = (process.env.QK_AI_MODE ?? "").toLowerCase();
   if (explicit === "local" || explicit === "gateway" || explicit === "off") return explicit;
-  // Infer: a local base URL wins; else a configured gateway; else off.
+  // Default to gateway whenever gateway or tenant AI config is available; fall back to local if only QK_AI_BASE_URL is set.
+  if (process.env.LITELLM_BASE_URL || opts?.baseUrl || opts?.apiKey) return "gateway";
   if (process.env.QK_AI_BASE_URL) return "local";
-  if (process.env.LITELLM_BASE_URL) return "gateway";
-  return "off";
+  return "gateway";
 }
 
 export interface CallModelOpts {
   tenantId: string;
   moduleId: string;
   userId?: string | undefined;
+  /** Optional per-tenant endpoint URL override (from AI Gateway settings). */
+  baseUrl?: string | undefined;
+  /** Optional per-tenant model override (from AI Gateway settings). */
+  model?: string | undefined;
+  /** Optional per-tenant API key override (from AI Gateway settings). */
+  apiKey?: string | undefined;
   /** Lower = more deterministic; extraction wants ~0. */
   temperature?: number;
   maxTokens?: number;
@@ -50,7 +56,7 @@ export async function callModel(
   messages: ChatMessage[],
   opts: CallModelOpts
 ): Promise<CallModelResult> {
-  const mode = resolveMode();
+  const mode = resolveMode(opts);
   if (mode === "off") {
     return { content: "", aiAvailable: false, note: "No AI model configured (set QK_AI_MODE + endpoint)." };
   }
@@ -70,10 +76,16 @@ export async function callModel(
 async function callLocal(messages: ChatMessage[], opts: CallModelOpts): Promise<CallModelResult> {
   const baseUrl = process.env.QK_AI_BASE_URL;
   if (!baseUrl) throw new Error("QK_AI_BASE_URL is not set");
-  const model = process.env.QK_AI_MODEL ?? "llama3.1:8b-instruct";
-  const apiKey = process.env.QK_AI_API_KEY; // optional for most local servers
+  const model = opts.model || process.env.QK_AI_MODEL || "llama3.1:8b-instruct";
+  const apiKey = opts.apiKey || process.env.QK_AI_API_KEY; // optional for most local servers
 
-  const res = await fetch(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
+  const cleanBase = baseUrl.replace(/\/$/, "");
+  const hasPath = /^https?:\/\/[^/]+\/.+/.test(cleanBase);
+  const endpoint = hasPath
+    ? `${cleanBase}/chat/completions`
+    : `${cleanBase}/v1/chat/completions`;
+
+  const res = await fetch(endpoint, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -100,7 +112,36 @@ async function callLocal(messages: ChatMessage[], opts: CallModelOpts): Promise<
 // Delegate to the platform gateway. Imported dynamically so a missing LITELLM
 // env can't throw at module load — only inside this branch, and it's caught.
 async function callGateway(messages: ChatMessage[], opts: CallModelOpts): Promise<CallModelResult> {
-  const model = (process.env.QK_AI_MODEL ?? "gpt-4o-mini") as never;
+  const model = (opts.model || process.env.LITELLM_MODEL || process.env.QK_AI_MODEL || "gpt-4o-mini") as never;
+  const customBaseUrl = opts.baseUrl || (opts.apiKey ? process.env.LITELLM_BASE_URL : undefined);
+  if (customBaseUrl) {
+    const cleanBase = customBaseUrl.replace(/\/$/, "");
+    const hasPath = /^https?:\/\/[^/]+\/.+/.test(cleanBase);
+    const endpoint = hasPath ? `${cleanBase}/chat/completions` : `${cleanBase}/v1/chat/completions`;
+    const apiKey = opts.apiKey || process.env.LITELLM_API_KEY;
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        temperature: opts.temperature ?? 0,
+        ...(opts.maxTokens ? { max_tokens: opts.maxTokens } : {}),
+        stream: false,
+      }),
+    });
+    if (!res.ok) {
+      throw new Error(`AI gateway returned ${res.status}`);
+    }
+    const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    return { content: json.choices?.[0]?.message?.content ?? "", aiAvailable: true };
+  }
+  if (!process.env.LITELLM_BASE_URL) {
+    return { content: "", aiAvailable: false, note: "No AI gateway URL configured." };
+  }
   const { chat } = await import("@nimasu/platform-ai-gateway");
   const response = await chat(opts.tenantId, messages, {
     model,

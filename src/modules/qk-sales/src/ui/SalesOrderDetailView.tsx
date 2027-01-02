@@ -156,7 +156,7 @@ export function SalesOrderDetailView({
           </div>
           <p className="text-muted-foreground mt-1">{party?.name ?? "—"}</p>
         </div>
-        <div className="flex flex-col items-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <DocumentPdfButton doc={doc} label="Export / Print PDF" />
           <SalesOrderStatusActions id={so.id} status={so.status} canUpdate={canUpdate} />
           {canFulfill && so.status !== "draft" && so.status !== "cancelled" && (
@@ -234,6 +234,7 @@ export function SalesOrderDetailView({
           recordType="sales_order"
           recordLabel={so.soNo}
           record={{
+            id: so.id,
             soNo: so.soNo,
             status: so.status,
             customer: party?.name ?? null,

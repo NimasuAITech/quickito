@@ -125,7 +125,7 @@ export function PurchaseOrderDetailView({
           </div>
           <p className="text-muted-foreground mt-1">{supplier?.name ?? "—"}</p>
         </div>
-        <div className="flex flex-col items-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <DocumentPdfButton doc={doc} label="Export / Print PDF" />
           <PurchaseOrderStatusActions id={po.id} status={po.status} canApprove={canApprove} canSubmit={canSubmit} />
         </div>
@@ -192,6 +192,7 @@ export function PurchaseOrderDetailView({
           recordType="purchase_order"
           recordLabel={po.poNo}
           record={{
+            id: po.id,
             poNo: po.poNo,
             status: po.status,
             supplier: supplier?.name ?? null,

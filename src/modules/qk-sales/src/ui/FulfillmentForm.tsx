@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@nimasu/ui";
+import { CtaButton } from "@nimasu/qk-shared/ui-kit";
 import { PackageCheck } from "lucide-react";
 
 const inputClass =
@@ -52,7 +53,7 @@ export function FulfillmentForm({ soId, lines }: { soId: string; lines: LineOpti
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" data-track="sales-order:record-fulfillment"><PackageCheck className="h-3.5 w-3.5 mr-1.5" /> Record Fulfillment</Button>
+        <CtaButton variant="secondary" data-track="sales-order:record-fulfillment"><PackageCheck className="h-3.5 w-3.5" /> Record Fulfillment</CtaButton>
       </DialogTrigger>
       <DialogContent className="max-w-lg">
         <DialogHeader><DialogTitle>Record Fulfillment</DialogTitle></DialogHeader>

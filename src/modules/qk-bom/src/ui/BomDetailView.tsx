@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Button, SectionCard } from "@nimasu/ui";
-import { AIContextPanel, type ContextSignal } from "@nimasu/qk-shared/ui-kit";
+import { SectionCard } from "@nimasu/ui";
+import { AIContextPanel, CtaButton, type ContextSignal } from "@nimasu/qk-shared/ui-kit";
 import { ArrowLeft, CheckCircle2, Workflow } from "lucide-react";
 import type { BomDetail } from "../index";
 
@@ -51,7 +51,9 @@ export function BomDetailView({ bom, canPublish }: { bom: BomDetail; canPublish:
           </p>
         </div>
         {canPublish && bom.status === "draft" && (
-          <Button onClick={publish} disabled={busy} data-track="bom:publish"><CheckCircle2 className="h-4 w-4 mr-1.5" /> {busy ? "Publishing…" : "Publish"}</Button>
+          <CtaButton variant="primary" onClick={publish} disabled={busy} data-track="bom:publish">
+            <CheckCircle2 className="h-3.5 w-3.5" /> {busy ? "Publishing…" : "Publish"}
+          </CtaButton>
         )}
       </div>
 
@@ -117,6 +119,7 @@ export function BomDetailView({ bom, canPublish }: { bom: BomDetail; canPublish:
           recordType="bom"
           recordLabel={`${bom.bomNo} v${bom.version}`}
           record={{
+            id: bom.id,
             bomNo: bom.bomNo,
             status: bom.status,
             finishedGood: bom.itemName,

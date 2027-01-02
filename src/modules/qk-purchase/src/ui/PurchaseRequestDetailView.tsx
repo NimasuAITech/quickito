@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Button, SectionCard } from "@nimasu/ui";
-import { StatusBadge, dateShort, type StatusTone } from "@nimasu/qk-shared/ui-kit";
+import { SectionCard } from "@nimasu/ui";
+import { StatusBadge, CtaButton, dateShort, type StatusTone } from "@nimasu/qk-shared/ui-kit";
 import { ArrowLeft, ShoppingBag } from "lucide-react";
 import type { SupplierOption } from "../index";
 
@@ -99,16 +99,16 @@ export function PurchaseRequestDetailView({
                 </option>
               ))}
             </select>
-            <Button
+            <CtaButton
               type="button"
+              variant="primary"
               disabled={busy}
               onClick={convertToPo}
-              className="qk-btn-primary h-9 px-3.5 rounded-lg text-xs font-semibold"
               data-track="purchase-request:convert-to-po"
             >
-              <ShoppingBag className="h-3.5 w-3.5 mr-1.5" />
+              <ShoppingBag className="h-3.5 w-3.5" />
               {busy ? "Converting…" : "Convert to PO"}
-            </Button>
+            </CtaButton>
           </div>
         )}
       </div>

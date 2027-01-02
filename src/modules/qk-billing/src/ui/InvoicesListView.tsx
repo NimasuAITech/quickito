@@ -9,6 +9,8 @@ import {
   ViewTabs,
   TimelineGrid,
   toTimelineItems,
+  AIInsightBanner,
+  CtaLink,
   StatusBadge,
   moneyInr,
   dateTiny,
@@ -115,13 +117,9 @@ export function InvoicesListView({
           <div className="flex items-center gap-2">
             {extraActions}
             {canCreate && (
-              <Link
-                href="/dashboard/billing/invoices/new"
-                data-track="invoice:new"
-                className="qk-btn-primary inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-xs font-semibold"
-              >
+              <CtaLink href="/dashboard/billing/invoices/new" variant="primary" data-track="invoice:new">
                 <Plus className="h-3.5 w-3.5" /> Invoice
-              </Link>
+              </CtaLink>
             )}
           </div>
         }
@@ -133,6 +131,23 @@ export function InvoicesListView({
         <StatCard label="Drafts" value={metrics.draftCount} icon={FileEdit} accent="indigo" />
         <StatCard label="Dispatches" value={metrics.dispatchCount} icon={Truck} accent="sky" />
       </div>
+
+      <AIInsightBanner
+        moduleKey="invoices"
+        snapshot={{
+          total: invoices.length,
+          draftCount: metrics.draftCount,
+          outstandingValue: metrics.outstandingValue,
+          rows: invoices.slice(0, 10).map((i) => ({
+            id: i.id,
+            invoiceNo: i.invoiceNo,
+            customer: i.partyName,
+            status: i.status,
+            grandTotal: i.grandTotal,
+            dueDate: i.dueDate,
+          })),
+        }}
+      />
 
       <ViewTabs
         filterPlaceholder="Filter invoices..."

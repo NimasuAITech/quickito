@@ -7,6 +7,8 @@ import {
   ViewTabs,
   TimelineGrid,
   toTimelineItems,
+  AIInsightBanner,
+  CtaLink,
   useAiGatewayEnabled,
   StatusBadge,
   moneyInr,
@@ -74,17 +76,32 @@ export function QuotationsView({ quotations, canCreate = false }: { quotations: 
           canCreate ? (
             <div className="flex items-center gap-2">
               {aiEnabled && (
-                <Link href="/dashboard/quotations/import">
-                  <Button variant="outline" data-track="quotation:import"><Sparkles className="h-4 w-4 mr-1.5" /> Import</Button>
-                </Link>
+                <CtaLink href="/dashboard/quotations/import" variant="secondary" data-track="quotation:import">
+                  <Sparkles className="h-3.5 w-3.5" /> Import
+                </CtaLink>
               )}
-              <Link href="/dashboard/quotations/new">
-                <Button className="qk-btn-primary h-9 px-3.5 rounded-lg text-xs font-semibold" data-track="quotation:new"><Plus className="h-3.5 w-3.5 mr-1.5" /> Quotation</Button>
-              </Link>
+              <CtaLink href="/dashboard/quotations/new" variant="primary" data-track="quotation:new">
+                <Plus className="h-3.5 w-3.5" /> Quotation
+              </CtaLink>
             </div>
           ) : undefined
         }
       />
+      <AIInsightBanner
+        moduleKey="quotations"
+        snapshot={{
+          total: quotations.length,
+          rows: quotations.slice(0, 10).map((q) => ({
+            id: q.id,
+            quotationNo: q.quotationNo,
+            customer: q.partyName,
+            status: q.status,
+            grandTotal: q.grandTotal,
+            validTill: q.validTill,
+          })),
+        }}
+      />
+
       <ViewTabs
         views={[
           { id: "table", label: "Table", content: table },

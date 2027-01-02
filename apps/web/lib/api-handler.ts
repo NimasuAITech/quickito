@@ -55,8 +55,10 @@ export function errorStatus(message: string): number {
 // ── withApiGuard ──────────────────────────────────────────────────────────────
 
 export interface ApiGuardOpts {
-  /** Hard timeout in ms. Defaults to API_TIMEOUT_MS (15 000). */
+  /** Hard timeout in ms. Defaults to API_TIMEOUT_MS (15 000). Ignored when noTimeout is true. */
   timeoutMs?: number;
+  /** Bypass the 15s API timeout limit (e.g. for async/long-running AI model calls). */
+  noTimeout?: boolean;
   /**
    * Rate-limit bucket key (e.g. "qk/enquiries"). When omitted, rate limiting
    * is skipped. The tenant id is read from the x-tenant-id header set by
@@ -100,17 +102,21 @@ export function withApiGuard(
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
     const ua = req.headers.get("user-agent") ?? null;
 
-    const timeout = new Promise<NextResponse>((resolve) =>
-      setTimeout(
-        () => resolve(NextResponse.json({ error: "Request timed out" }, { status: 504 })),
-        timeoutMs
-      )
-    );
+    const bypassTimeout = opts.noTimeout === true || timeoutMs <= 0;
 
     try {
-      const result = await runWithRequestContext({ ip, ua }, () =>
-        Promise.race([(handler as Handler)(req, ctx), timeout])
-      );
+      const result = await runWithRequestContext({ ip, ua }, () => {
+        if (bypassTimeout) {
+          return (handler as Handler)(req, ctx);
+        }
+        const timeout = new Promise<NextResponse>((resolve) =>
+          setTimeout(
+            () => resolve(NextResponse.json({ error: "Request timed out" }, { status: 504 })),
+            timeoutMs
+          )
+        );
+        return Promise.race([(handler as Handler)(req, ctx), timeout]);
+      });
       // Fire-and-forget metering: record one api_call per guarded request.
       const tenantId = req.headers.get("x-tenant-id");
       if (tenantId) {

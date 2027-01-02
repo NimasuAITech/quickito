@@ -82,7 +82,7 @@ export function ItemStockView({ data }: { data: ItemStockData }) {
         <AIContextPanel
           recordType="inventory_item"
           recordLabel={item.code}
-          record={{ code: item.code, name: item.name, totalAvailable, reorderLevel: item.reorderLevel, warehouses: balances.length }}
+          record={{ id: item.id, code: item.code, name: item.name, totalAvailable, reorderLevel: item.reorderLevel, warehouses: balances.length }}
           signals={signals}
         />
       </aside>

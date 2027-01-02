@@ -9,6 +9,8 @@ import {
   ViewTabs,
   TimelineGrid,
   toTimelineItems,
+  AIInsightBanner,
+  CtaLink,
   StatusBadge,
   dateTiny,
   type Column,
@@ -93,13 +95,9 @@ export function DeliveriesListView({
         subtitle="Track outbound delivery schedules, packing readiness, and fulfillment status."
         actions={
           canCreate ? (
-            <Link
-              href="/dashboard/billing/deliveries/new"
-              data-track="delivery:new"
-              className="qk-btn-primary inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-xs font-semibold"
-            >
+            <CtaLink href="/dashboard/billing/deliveries/new" variant="primary" data-track="delivery:new">
               <Plus className="h-3.5 w-3.5" /> Delivery
-            </Link>
+            </CtaLink>
           ) : undefined
         }
       />
@@ -109,6 +107,22 @@ export function DeliveriesListView({
         <StatCard label="Dispatched" value={dispatchedCount} icon={Package} accent="sky" />
         <StatCard label="Delivered" value={deliveredCount} icon={CheckCircle2} accent="emerald" />
       </div>
+
+      <AIInsightBanner
+        moduleKey="deliveries"
+        snapshot={{
+          total: deliveries.length,
+          pendingCount,
+          dispatchedCount,
+          rows: deliveries.slice(0, 10).map((d) => ({
+            id: d.id,
+            deliveryNo: d.deliveryNo,
+            customer: d.partyName,
+            status: d.status,
+            deliveryDate: d.deliveryDate,
+          })),
+        }}
+      />
 
       <ViewTabs
         filterPlaceholder="Filter deliveries..."

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@nimasu/ui";
+import { CtaButton } from "@nimasu/qk-shared/ui-kit";
 
 // Allowed forward transitions per the SO fulfillment pipeline (mirrors module STATUS_FLOW).
 const NEXT: Record<string, { value: string; label: string }[]> = {
@@ -42,11 +42,17 @@ export function SalesOrderStatusActions({ id, status, canUpdate }: { id: string;
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {transitions.map((t) => (
-          <Button key={t.value} variant={t.value === "cancelled" ? "ghost" : "outline"} size="sm" disabled={busy} onClick={() => change(t.value)} data-track={`sales-order:status-${t.value}`}>
+          <CtaButton
+            key={t.value}
+            variant={t.value === "cancelled" ? "danger" : "secondary"}
+            disabled={busy}
+            onClick={() => change(t.value)}
+            data-track={`sales-order:status-${t.value}`}
+          >
             {t.label}
-          </Button>
+          </CtaButton>
         ))}
       </div>
       {error && <span className="text-xs text-rose-600">{error}</span>}

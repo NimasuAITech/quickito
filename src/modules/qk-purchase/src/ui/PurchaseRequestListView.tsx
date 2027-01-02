@@ -1,7 +1,7 @@
 "use client";
 
 import { StatCard } from "@nimasu/ui";
-import { PageHeader, DataTable, ViewTabs, StatusBadge, moneyInr, dateShort, type Column, type StatusTone } from "@nimasu/qk-shared/ui-kit";
+import { PageHeader, DataTable, ViewTabs, AIInsightBanner, StatusBadge, moneyInr, dateShort, type Column, type StatusTone } from "@nimasu/qk-shared/ui-kit";
 import { ClipboardList, PackageOpen, IndianRupee, CheckCircle2 } from "lucide-react";
 import type { PurchaseRequestRow, QkPurchaseMetrics, ItemOption } from "../index";
 import { PurchaseRequestForm } from "./PurchaseRequestForm";
@@ -67,6 +67,22 @@ export function PurchaseRequestListView({
         <StatCard label="Awaiting approval" value={moneyInr(metrics.pendingApprovalValue)} icon={IndianRupee} accent="indigo" />
         <StatCard label="Top supplier" value={metrics.topSuppliers[0]?.name ?? "—"} icon={CheckCircle2} accent="emerald" {...(metrics.topSuppliers[0] ? { description: moneyInr(metrics.topSuppliers[0].value) } : {})} />
       </div>
+
+      <AIInsightBanner
+        moduleKey="purchase_requests"
+        snapshot={{
+          openPrCount: metrics.openPrCount,
+          pendingApprovalCount: metrics.pendingApprovalCount,
+          rows: requests.slice(0, 10).map((r) => ({
+            id: r.id,
+            prNo: r.prNo,
+            status: r.status,
+            source: r.source,
+            itemCount: r.itemCount,
+            neededBy: r.neededBy,
+          })),
+        }}
+      />
 
       <ViewTabs views={[{ id: "table", label: "Table", content: table }]} />
     </div>

@@ -14,6 +14,7 @@ import { logAuditEvent } from "@/lib/audit";
 import { withApiGuard } from "@/lib/api-handler";
 
 export const runtime = "nodejs";
+export const maxDuration = 300;
 
 export interface ParsedStockItem {
   code: string;
@@ -161,10 +162,19 @@ export const POST = withApiGuard(async (req: NextRequest) => {
       const { messages, truncated } = buildExtractionPrompt(schema, text);
       if (truncated) warnings.push("The file was long and only its first part was decoded.");
 
+      const aiCfg = ((tenant.metadata as Record<string, unknown> | undefined)?.aiConfig ?? {}) as {
+        baseUrl?: string;
+        model?: string;
+        apiKey?: string;
+      };
+
       const aiRes = await callModel(messages, {
         tenantId: tenant.id,
         moduleId: "qk-inventory-import",
         userId: qkUser.id,
+        baseUrl: aiCfg.baseUrl,
+        model: aiCfg.model,
+        apiKey: aiCfg.apiKey,
         temperature: 0,
       });
 
@@ -253,4 +263,4 @@ export const POST = withApiGuard(async (req: NextRequest) => {
   }
 
   return NextResponse.json({ createdCount, errors }, { status: createdCount > 0 ? 201 : 400 });
-});
+}, { noTimeout: true });

@@ -1,7 +1,7 @@
 "use client";
 
 import { StatCard, Button } from "@nimasu/ui";
-import { PageHeader, DataTable, ViewTabs, StatusBadge, moneyInr, type Column, type StatusTone } from "@nimasu/qk-shared/ui-kit";
+import { PageHeader, DataTable, ViewTabs, AIInsightBanner, StatusBadge, moneyInr, type Column, type StatusTone } from "@nimasu/qk-shared/ui-kit";
 import { Layers, CheckCircle2, FileEdit, IndianRupee, Sparkles } from "lucide-react";
 import Link from "next/link";
 import type { BomRow, QkBomMetrics, ItemOption, ProcessOption } from "../index";
@@ -72,6 +72,21 @@ export function BomListView({
         <StatCard label="Drafts" value={metrics.draftBoms} icon={FileEdit} accent="sky" />
         <StatCard label="Published cost" value={moneyInr(metrics.publishedRolledCost)} icon={IndianRupee} accent="amber" description={`Avg ${metrics.avgComponentCount} components`} />
       </div>
+
+      <AIInsightBanner
+        moduleKey="bom"
+        snapshot={{
+          total: metrics.totalBoms,
+          drafts: metrics.draftBoms,
+          rows: boms.slice(0, 10).map((b) => ({
+            id: b.id,
+            bomNo: b.bomNo,
+            itemName: b.itemName,
+            status: b.status,
+            componentCount: b.componentCount,
+          })),
+        }}
+      />
 
       <ViewTabs views={[{ id: "table", label: "Table", content: table }]} />
     </div>

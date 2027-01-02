@@ -8,6 +8,8 @@ import {
   ViewTabs,
   TimelineGrid,
   toTimelineItems,
+  AIInsightBanner,
+  CtaLink,
   StatusBadge,
   moneyInr,
   dateTiny,
@@ -121,13 +123,9 @@ export function SalesOrderBoardView({
           canCreate ? (
             <div className="flex items-center gap-2">
               <ConvertFromQuotationDialog quotations={convertibleQuotations} />
-              <Link
-                href="/dashboard/sales-orders/new"
-                data-track="sales-order:new"
-                className="qk-btn-primary inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-xs font-semibold"
-              >
+              <CtaLink href="/dashboard/sales-orders/new" variant="primary" data-track="sales-order:new">
                 <Plus className="h-3.5 w-3.5" /> Sales order
-              </Link>
+              </CtaLink>
             </div>
           ) : undefined
         }
@@ -139,6 +137,22 @@ export function SalesOrderBoardView({
         <StatCard label="Total orders" value={orders.length} icon={ShoppingCart} accent="indigo" />
         <StatCard label="Top customer" value={metrics.topCustomers[0]?.name ?? "—"} icon={Users} accent="amber" {...(metrics.topCustomers[0] ? { description: moneyInr(metrics.topCustomers[0].value) } : {})} />
       </div>
+
+      <AIInsightBanner
+        moduleKey="sales_orders"
+        snapshot={{
+          total: orders.length,
+          openOrders: metrics.openOrders,
+          rows: orders.slice(0, 10).map((o) => ({
+            id: o.id,
+            soNo: o.soNo,
+            customer: o.partyName,
+            status: o.status,
+            grandTotal: o.grandTotal,
+            expectedDispatchAt: o.expectedDispatchAt,
+          })),
+        }}
+      />
 
       <ViewTabs
         views={[

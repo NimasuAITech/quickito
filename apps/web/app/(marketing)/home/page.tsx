@@ -100,6 +100,21 @@ const PLANS = [
     features: ["Everything in Starter", "BoM & Process", "Purchase & GRN", "Cross-factory analytics", "Priority support"],
     featured: true,
   },
+  {
+    name: "Customize",
+    price: "₹2,999",
+    pricePrefix: "Starts at",
+    tagline: "Full AI suite tailored for your factory",
+    features: [
+      "Everything in Growth",
+      "AI Gateway & Insights across all modules",
+      "Role-based Home AI actions & recommendations",
+      "AI Document & Stock Import",
+      "Bring your own API key & AI credits",
+    ],
+    featured: false,
+    note: "AI credits and API key provided separately by customer",
+  },
 ];
 
 export default function MarketingPage() {
@@ -266,7 +281,7 @@ export default function MarketingPage() {
             <h2 className="text-3xl font-bold text-foreground">Simple, factory-friendly pricing</h2>
             <p className="text-muted-foreground mt-2">Start free for 14 days. Upgrade when you&apos;re ready.</p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
             {PLANS.map((plan) => (
               <div
                 key={plan.name}
@@ -282,10 +297,13 @@ export default function MarketingPage() {
                 <h3 className="font-semibold text-foreground text-lg">{plan.name}</h3>
                 <p className="text-sm text-muted-foreground mt-1">{plan.tagline}</p>
                 <div className="mt-5 mb-6">
+                  {"pricePrefix" in plan && plan.pricePrefix && (
+                    <span className="block text-xs font-medium text-muted-foreground mb-0.5">{plan.pricePrefix}</span>
+                  )}
                   <span className="text-4xl font-bold text-foreground">{plan.price}</span>
                   <span className="text-muted-foreground text-sm"> /month</span>
                 </div>
-                <ul className="space-y-2.5 mb-8 flex-1">
+                <ul className="space-y-2.5 mb-6 flex-1">
                   {plan.features.map((f) => (
                     <li key={f} className="flex items-start gap-2 text-sm text-foreground">
                       <Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />
@@ -293,6 +311,11 @@ export default function MarketingPage() {
                     </li>
                   ))}
                 </ul>
+                {"note" in plan && plan.note && (
+                  <p className="text-xs text-muted-foreground mb-4 rounded-lg bg-muted/60 px-3 py-2">
+                    * {plan.note}
+                  </p>
+                )}
                 <Link
                   href="/signup"
                   className={`inline-flex h-10 items-center justify-center rounded-lg text-sm font-medium transition-colors ${

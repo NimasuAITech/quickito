@@ -9,6 +9,8 @@ import {
   ViewTabs,
   TimelineGrid,
   toTimelineItems,
+  AIInsightBanner,
+  CtaLink,
   StatusBadge,
   dateTiny,
   type Column,
@@ -97,13 +99,9 @@ export function DispatchesListView({
         subtitle="Manage vehicle shipments, LR numbers, transporters, and transit ETAs."
         actions={
           canCreate ? (
-            <Link
-              href="/dashboard/billing/dispatches/new"
-              data-track="dispatch:new"
-              className="qk-btn-primary inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-xs font-semibold"
-            >
+            <CtaLink href="/dashboard/billing/dispatches/new" variant="primary" data-track="dispatch:new">
               <Plus className="h-3.5 w-3.5" /> Dispatch
-            </Link>
+            </CtaLink>
           ) : undefined
         }
       />
@@ -113,6 +111,22 @@ export function DispatchesListView({
         <StatCard label="In transit" value={transitCount} icon={Clock} accent="sky" />
         <StatCard label="Arrived" value={arrivedCount} icon={CheckCircle2} accent="emerald" />
       </div>
+
+      <AIInsightBanner
+        moduleKey="dispatches"
+        snapshot={{
+          total: dispatches.length,
+          transitCount,
+          arrivedCount,
+          rows: dispatches.slice(0, 10).map((d) => ({
+            id: d.id,
+            dispatchNo: d.dispatchNo,
+            transporter: d.transporterName,
+            status: d.actualArrivalAt ? "arrived" : "in_transit",
+            eta: d.estimatedArrivalAt,
+          })),
+        }}
+      />
 
       <ViewTabs
         filterPlaceholder="Filter dispatches..."

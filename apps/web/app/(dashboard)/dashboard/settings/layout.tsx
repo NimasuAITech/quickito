@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { verticalSettingsTabs } from "@/lib/vertical-settings-tabs";
+import { useAiGatewayEnabled } from "@nimasu/qk-shared/ui-kit";
 import { cn } from "@/lib/utils";
 
 const BASE_TABS = [
@@ -21,7 +22,13 @@ const TRAILING_TABS = [
 
 function SettingsTabs() {
   const pathname = usePathname();
-  const tabs = [...BASE_TABS, ...verticalSettingsTabs, ...TRAILING_TABS];
+  const aiGatewayEnabled = useAiGatewayEnabled();
+  const tabs = [
+    ...BASE_TABS,
+    ...(aiGatewayEnabled ? [{ label: "AI Gateway", href: "/dashboard/settings/ai" }] : []),
+    ...verticalSettingsTabs,
+    ...TRAILING_TABS,
+  ];
 
   return (
     <div className="flex gap-1 border-b border-border mb-8 overflow-x-auto">

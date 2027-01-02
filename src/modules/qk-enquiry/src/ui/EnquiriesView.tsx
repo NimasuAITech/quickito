@@ -1,7 +1,7 @@
 "use client";
 
 import { StatCard, Button } from "@nimasu/ui";
-import { PageHeader, DataTable, ViewTabs, TimelineGrid, toTimelineItems, useAiGatewayEnabled, type Column } from "@nimasu/qk-shared/ui-kit";
+import { PageHeader, DataTable, ViewTabs, TimelineGrid, toTimelineItems, AIInsightBanner, useAiGatewayEnabled, type Column } from "@nimasu/qk-shared/ui-kit";
 import { ClipboardList, TrendingUp, Clock, FileText, Users, Sparkles } from "lucide-react";
 import Link from "next/link";
 import type { QkEnquiryMetrics } from "../index";
@@ -108,6 +108,21 @@ export function EnquiriesView({
         <StatCard label="Conversion" value={`${metrics.conversionRate}%`} icon={TrendingUp} accent="emerald" description="Won / total" />
         <StatCard label="Overdue follow-ups" value={metrics.followupBuckets.overdue} icon={Clock} accent="amber" />
       </div>
+
+      <AIInsightBanner
+        moduleKey="enquiries"
+        snapshot={{
+          total: metrics.total,
+          overdueFollowups: metrics.followupBuckets.overdue,
+          rows: enquiries.slice(0, 10).map((e) => ({
+            id: e.id,
+            enquiryNo: e.enquiryNo,
+            customer: e.partyName,
+            status: e.status,
+            nextFollowUpAt: e.nextFollowUpAt,
+          })),
+        }}
+      />
 
       <ViewTabs
         views={[

@@ -5,6 +5,7 @@ import { callModel, safeParseCandidate, type ExtractionSchema } from "@nimasu/qk
 import { withApiGuard } from "@/lib/api-handler";
 
 export const runtime = "nodejs";
+export const maxDuration = 300;
 
 const CONTEXT_SCHEMA: ExtractionSchema = {
   label: "record context",
@@ -12,6 +13,7 @@ const CONTEXT_SCHEMA: ExtractionSchema = {
   fields: [
     { key: "summary", label: "Summary", type: "string", required: true },
     { key: "recommendedAction", label: "Recommended action", type: "string" },
+    { key: "actionUrl", label: "Action URL", type: "string" },
   ],
 };
 
@@ -57,7 +59,8 @@ export const POST = withApiGuard(async (req: NextRequest) => {
         "You are an operations analyst for a manufacturing ERP. " +
         framing +
         " Given the record's data, write a one-sentence status summary and one concrete, stage-appropriate recommended next action. " +
-        'Return ONLY JSON: {"summary": string, "recommendedAction": string}. No markdown, no prose outside the JSON.',
+        'Return ONLY JSON: {"summary": string, "recommendedAction": string, "actionUrl": string | null}. ' +
+        "If the next step opens a create screen (e.g. /dashboard/quotations/new?enquiryId=<id>, /dashboard/sales-orders/new?quotationId=<id>, /dashboard/billing/invoices/new?soId=<id>, /dashboard/billing/deliveries/new?soId=<id>, /dashboard/purchase/grn?poId=<id>), set actionUrl; otherwise null. No markdown, no prose outside the JSON.",
     },
     {
       role: "user" as const,
@@ -65,10 +68,19 @@ export const POST = withApiGuard(async (req: NextRequest) => {
     },
   ];
 
+  const aiCfg = ((tenant.metadata as Record<string, unknown> | undefined)?.aiConfig ?? {}) as {
+    baseUrl?: string;
+    model?: string;
+    apiKey?: string;
+  };
+
   const result = await callModel(messages, {
     tenantId: tenant.id,
     moduleId: "qk-ai-context",
     userId: qkUser.id,
+    baseUrl: aiCfg.baseUrl,
+    model: aiCfg.model,
+    apiKey: aiCfg.apiKey,
     temperature: 0.2,
   });
 
@@ -79,13 +91,23 @@ export const POST = withApiGuard(async (req: NextRequest) => {
   }
 
   const { fields } = safeParseCandidate(result.content, CONTEXT_SCHEMA);
+  const recId = (record && typeof record === "object" && "id" in record && typeof (record as { id?: unknown }).id === "string")
+    ? (record as { id: string }).id
+    : null;
+  const rawUrl = typeof fields.actionUrl === "string" ? fields.actionUrl.trim() : "";
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  let actionUrl: string | null = rawUrl.startsWith("/dashboard/") ? rawUrl : null;
+  if (actionUrl && recId && UUID_RE.test(recId)) {
+    actionUrl = actionUrl.replace(/(quotationId|enquiryId|soId|poId)=([^&]+)/i, `$1=${encodeURIComponent(recId)}`);
+  }
   return NextResponse.json({
     data: {
       summary: (fields.summary as string) ?? null,
       recommendedAction: (fields.recommendedAction as string) ?? null,
+      actionUrl,
       confidence: fields.summary ? 0.8 : 0,
       aiAvailable: true,
     },
   });
-});
+}, { noTimeout: true });
 

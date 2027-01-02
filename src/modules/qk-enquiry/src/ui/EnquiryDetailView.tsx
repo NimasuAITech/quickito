@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { SectionCard, Button } from "@nimasu/ui";
-import { AIContextPanel, type ContextSignal } from "@nimasu/qk-shared/ui-kit";
+import { AIContextPanel, CtaButton, CtaLink, type ContextSignal } from "@nimasu/qk-shared/ui-kit";
 import { ArrowLeft, ClipboardList, Clock, CheckCircle2, FileText } from "lucide-react";
 
 const STATUS_STYLES: Record<string, string> = {
@@ -188,9 +188,9 @@ export function EnquiryDetailView({
             </p>
           </div>
           {canConvert && enquiry.status !== "won" && enquiry.status !== "lost" && (
-            <Link href={`/dashboard/quotations/new?enquiryId=${enquiry.id}`}>
-              <Button variant="default"><FileText className="h-4 w-4 mr-1.5" /> Create Quotation</Button>
-            </Link>
+            <CtaLink href={`/dashboard/quotations/new?enquiryId=${enquiry.id}`} variant="primary">
+              <FileText className="h-3.5 w-3.5" /> Create Quotation
+            </CtaLink>
           )}
         </div>
       </div>
@@ -200,9 +200,15 @@ export function EnquiryDetailView({
       {canUpdate && transitions.length > 0 && (
         <div className="mb-6 flex flex-wrap gap-2">
           {transitions.map((t) => (
-            <Button key={t.value} variant="default" size="sm" disabled={busy} onClick={() => changeStatus(t.value)} data-track={`enquiry:status-${t.value}`}>
+            <CtaButton
+              key={t.value}
+              variant={t.value === "lost" ? "danger" : "secondary"}
+              disabled={busy}
+              onClick={() => changeStatus(t.value)}
+              data-track={`enquiry:status-${t.value}`}
+            >
               {t.label}
-            </Button>
+            </CtaButton>
           ))}
         </div>
       )}
@@ -298,6 +304,7 @@ export function EnquiryDetailView({
           recordType="sales_inquiry"
           recordLabel={enquiry.enquiryNo}
           record={{
+            id: enquiry.id,
             enquiryNo: enquiry.enquiryNo,
             subject: enquiry.subject,
             status: enquiry.status,

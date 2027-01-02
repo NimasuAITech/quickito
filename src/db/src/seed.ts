@@ -92,6 +92,13 @@ async function main() {
       priceMonthly: "1049.00",
       features: { "qk:enquiry": true, "qk:sales": true, "qk:inventory": true, "qk:bom": true, "qk:purchase": true, "qk:billing": true, "qk:compliance": true, "qk:analytics": true },
     },
+    {
+      name: "Customize",
+      legacyName: "MFG Customize",
+      billingModel: "flat" as const,
+      priceMonthly: "2999.00",
+      features: { "qk:enquiry": true, "qk:sales": true, "qk:inventory": true, "qk:bom": true, "qk:purchase": true, "qk:billing": true, "qk:compliance": true, "qk:analytics": true, "ai-gateway": true, byokAi: true },
+    },
   ];
   const planIdByName = new Map<string, string>();
   for (const { legacyName, ...spec } of planSpecs) {
@@ -110,7 +117,7 @@ async function main() {
       if (created) planIdByName.set(spec.name, created.id);
     }
   }
-  console.log("✓ Plans (Starter ₹499, Growth ₹1049)");
+  console.log("✓ Plans (Starter ₹499, Growth ₹1049, Customize ₹2999)");
 
   // ── Module registry ($1/mo default per module) ────────────────────────────
   const coreModules = [

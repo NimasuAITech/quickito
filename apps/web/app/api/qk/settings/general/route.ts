@@ -26,8 +26,11 @@ export const PATCH = withApiGuard(async (req: NextRequest) => {
     slug?: string;
     currency?: string;
     country?: string;
+    aiModel?: string;
+    aiApiKey?: string;
+    clearAiKey?: boolean;
   };
-  const { name, slug: _ignoredSlug, ...rest } = body;
+  const { name, slug: _ignoredSlug, aiModel, aiApiKey, clearAiKey, ...rest } = body;
   const trimmedName = name?.trim();
   const nextCurrency = rest.currency?.trim().toUpperCase();
   const nextCountry = rest.country?.trim().toUpperCase();
@@ -44,10 +47,22 @@ export const PATCH = withApiGuard(async (req: NextRequest) => {
 
   const existingRow = await db.query.tenants.findFirst({ where: eq(tenants.id, tenant.id) });
   const currentMeta = (existingRow?.metadata ?? {}) as Record<string, unknown>;
+  const prevAi = (currentMeta.aiConfig ?? {}) as { model?: string; apiKey?: string };
+  const nextAiConfig: { model?: string; apiKey?: string } = { ...prevAi };
+  if (typeof aiModel === "string") {
+    if (aiModel.trim()) nextAiConfig.model = aiModel.trim();
+    else delete nextAiConfig.model;
+  }
+  if (clearAiKey) {
+    delete nextAiConfig.apiKey;
+  } else if (typeof aiApiKey === "string" && aiApiKey.trim()) {
+    nextAiConfig.apiKey = aiApiKey.trim();
+  }
   const updatedMeta = {
     ...currentMeta,
     ...(nextCurrency ? { currency: nextCurrency } : {}),
     ...(nextCountry ? { country: nextCountry } : {}),
+    ...(tenant.activeModules.includes("ai-gateway") ? { aiConfig: nextAiConfig } : {}),
   };
 
   await db

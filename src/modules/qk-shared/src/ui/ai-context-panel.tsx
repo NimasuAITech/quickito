@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Sparkles,
   ArrowRight,
@@ -58,9 +59,45 @@ export interface ContextSignal {
 interface ContextResponse {
   summary: string | null;
   recommendedAction: string | null;
+  actionUrl?: string | null;
   confidence: number;
   aiAvailable: boolean;
   note?: string;
+}
+
+function resolveActionUrl(recordType: string, record: unknown, recommendedAction?: string | null): string | null {
+  const rec = (record && typeof record === "object" ? record : {}) as Record<string, unknown>;
+  const id = typeof rec.id === "string" ? rec.id : "";
+  const status = typeof rec.status === "string" ? rec.status.toLowerCase() : "";
+  const text = (recommendedAction ?? "").toLowerCase();
+
+  if (recordType === "sales_inquiry" && id) {
+    if (text.includes("quote") || text.includes("quotation") || status !== "lost") {
+      return `/dashboard/quotations/new?enquiryId=${encodeURIComponent(id)}`;
+    }
+  }
+  if (recordType === "quotation" && id) {
+    if (status === "accepted" || text.includes("sales order") || text.includes("convert")) {
+      return `/dashboard/sales-orders/new?quotationId=${encodeURIComponent(id)}`;
+    }
+  }
+  if (recordType === "sales_order" && id) {
+    if (text.includes("invoice")) return `/dashboard/billing/invoices/new?soId=${encodeURIComponent(id)}`;
+    if (text.includes("dispatch")) return "/dashboard/billing/dispatches/new";
+    if (text.includes("deliver") || status === "ready" || status === "confirmed" || status === "in_production") {
+      return `/dashboard/billing/deliveries/new?soId=${encodeURIComponent(id)}`;
+    }
+  }
+  if (recordType === "purchase_order" && id) {
+    if (text.includes("receive") || text.includes("grn") || status === "approved" || status === "partially_received") {
+      return `/dashboard/purchase/grn?poId=${encodeURIComponent(id)}`;
+    }
+  }
+  if (recordType === "inventory_item") {
+    if (text.includes("purchase") || text.includes("reorder")) return "/dashboard/purchase/requests";
+    return "/dashboard/inventory/movements";
+  }
+  return null;
 }
 
 const TONE: Record<NonNullable<ContextSignal["tone"]>, string> = {
@@ -81,15 +118,19 @@ export function AIContextPanel({
   recordLabel,
   record,
   signals = [],
+  onApply,
 }: {
   recordType: string;
   recordLabel: string;
   record: unknown;
   signals?: ContextSignal[];
+  onApply?: (recommendedAction: string) => Promise<void> | void;
 }) {
+  const router = useRouter();
   const aiEnabled = useAiGatewayEnabled();
   const [ctx, setCtx] = useState<ContextResponse | null>(null);
   const [loading, setLoading] = useState(aiEnabled);
+  const [applying, setApplying] = useState(false);
 
   useEffect(() => {
     if (!aiEnabled) {
@@ -104,9 +145,21 @@ export function AIContextPanel({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ recordType, record }),
     })
-      .then((r) => r.json())
-      .then((j) => {
-        if (!cancelled) setCtx(j.data ?? null);
+      .then(async (r) => {
+        const j = (await r.json().catch(() => ({}))) as { data?: ContextResponse; error?: string };
+        if (!cancelled) {
+          if (j.data) {
+            setCtx(j.data);
+          } else {
+            setCtx({
+              summary: null,
+              recommendedAction: null,
+              confidence: 0,
+              aiAvailable: false,
+              note: j.error ?? `AI request failed (${r.status}).`,
+            });
+          }
+        }
       })
       .catch(() => {
         if (!cancelled) setCtx({ summary: null, recommendedAction: null, confidence: 0, aiAvailable: false });
@@ -204,10 +257,38 @@ export function AIContextPanel({
           <p className="text-[11px] text-[#53685e] dark:text-foreground/80 leading-relaxed mb-3">{ctx.recommendedAction}</p>
           <button
             type="button"
-            className="w-full h-[30px] rounded-[5px] border border-[#a6cdbb] dark:border-emerald-500/40 bg-white dark:bg-card text-[#08775b] dark:text-emerald-300 text-[10px] font-bold inline-flex items-center justify-center gap-1.5 hover:bg-[#e4f8f0]/60 dark:hover:bg-emerald-500/10 transition-colors"
+            disabled={applying}
+            onClick={async () => {
+              if (!ctx.recommendedAction) return;
+              setApplying(true);
+              try {
+                if (onApply) {
+                  await onApply(ctx.recommendedAction);
+                  return;
+                }
+                const resolvedUrl = resolveActionUrl(recordType, record, ctx.recommendedAction);
+                const rawModelUrl = ctx.actionUrl && ctx.actionUrl.startsWith("/dashboard/") ? ctx.actionUrl : null;
+                const idParamMatch = rawModelUrl?.match(/(?:quotationId|enquiryId|soId|poId)=([^&]+)/i);
+                const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+                const modelUrl = rawModelUrl && (!idParamMatch || UUID_RE.test(decodeURIComponent(idParamMatch[1]!))) ? rawModelUrl : null;
+                const targetUrl = resolvedUrl ?? modelUrl;
+                if (targetUrl) {
+                  router.push(targetUrl);
+                  return;
+                }
+                const actionTarget = document.querySelector("main header, main [data-track], main button") as HTMLElement | null;
+                if (actionTarget) {
+                  actionTarget.scrollIntoView({ behavior: "smooth", block: "center" });
+                  actionTarget.focus?.();
+                }
+              } finally {
+                setApplying(false);
+              }
+            }}
+            className="w-full h-[30px] rounded-[5px] border border-[#a6cdbb] dark:border-emerald-500/40 bg-white dark:bg-card text-[#08775b] dark:text-emerald-300 text-[10px] font-bold inline-flex items-center justify-center gap-1.5 hover:bg-[#e4f8f0]/60 dark:hover:bg-emerald-500/10 transition-colors disabled:opacity-60"
             data-track="ai:apply-recommendation"
           >
-            Apply recommendation <ArrowRight className="h-3.5 w-3.5" />
+            {applying ? "Applying…" : "Apply recommendation"} <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>
       )}

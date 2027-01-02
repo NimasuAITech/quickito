@@ -125,7 +125,7 @@ export function QuotationDetailView({
           <h1 className="text-2xl font-bold text-foreground">{doc.number}</h1>
           <p className="text-muted-foreground mt-1 capitalize">{quotation.status} · {party?.name ?? "—"}</p>
         </div>
-        <div className="flex flex-col items-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <DocumentPdfButton doc={doc} label="Export / Print PDF" />
           <QuotationStatusActions id={quotation.id} status={quotation.status} canUpdate={canUpdate} />
         </div>
@@ -180,6 +180,7 @@ export function QuotationDetailView({
           recordType="quotation"
           recordLabel={doc.number}
           record={{
+            id: quotation.id,
             quotationNo: quotation.quotationNo,
             status: quotation.status,
             customer: party?.name ?? null,
