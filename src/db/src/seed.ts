@@ -38,31 +38,30 @@ const DEMO_USERS = [
   { email: "prod@acme.mfg",     name: "Priya Prod",    role: "member" as const, qkRole: "production_manager" as const },
 ];
 
-// Active modules for Demo (14 modules = ₹1,176/mo) and Trial (7 modules = ₹588/mo) at $1/module.
+// Active modules per tenant (synced with Platform Billing & Subscriptions):
+// - SGK Enterprises (sgk-solars): all 16 modules ($39.00 = ₹3,276.00/mo)
+// - Acme Manufacturing (quickito-demo): 10 modules ($24.00 = ₹2,016.00/mo)
+// - Beta Precision Works (quickito-trial): 7 modules ($16.50 = ₹1,386.00/mo)
 const CORE_MODULE_IDS = [
-  "file-service",
-  "qk-billing",
   "branding",
   "landing-page",
-  "audit",
-  "qk-enquiry",
+  "file-service",
   "qk-sales",
   "support",
-  "qk-bom",
-  "qk-compliance",
+  "qk-enquiry",
+  "feature-flags",
   "notifications",
   "qk-inventory",
-  "feature-flags",
-  "qk-purchase",
+  "qk-billing",
 ];
 const TRIAL_MODULE_IDS = [
-  "file-service",
-  "qk-billing",
   "branding",
   "landing-page",
-  "qk-enquiry",
+  "file-service",
   "qk-sales",
+  "qk-enquiry",
   "notifications",
+  "qk-billing",
 ];
 
 async function main() {
@@ -119,17 +118,17 @@ async function main() {
   }
   console.log("✓ Plans (Starter ₹499, Growth ₹1049, Customize ₹2999)");
 
-  // ── Module registry ($2.50/mo default per module) ─────────────────────────
+  // ── Module registry (per-module USD pricing) ────────────────────────────────
   const coreModules = [
-    { moduleId: "branding",      manifest: { id: "branding",      name: "Branding",      version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "true" },
-    { moduleId: "landing-page",  manifest: { id: "landing-page",  name: "Landing Page",  version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "true" },
-    { moduleId: "audit",         manifest: { id: "audit",         name: "Audit Logs",    version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "true" },
-    { moduleId: "feature-flags", manifest: { id: "feature-flags", name: "Feature Flags", version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "true" },
-    { moduleId: "file-service",  manifest: { id: "file-service",  name: "File Service",  version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "true" },
-    { moduleId: "payments",      manifest: { id: "payments",      name: "Payments",      version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "true" },
-    { moduleId: "notifications", manifest: { id: "notifications", name: "Notifications", version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "true" },
-    { moduleId: "ai-gateway",    manifest: { id: "ai-gateway",    name: "AI Gateway",    version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "true" },
-    { moduleId: "support",       manifest: { id: "support",       name: "Support & Helpdesk", version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "true" },
+    { moduleId: "branding",      manifest: { id: "branding",      name: "Branding",      version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2, currencyOverrides: {} } }, isCore: "true" },
+    { moduleId: "landing-page",  manifest: { id: "landing-page",  name: "Landing Page",  version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 3, currencyOverrides: {} } }, isCore: "true" },
+    { moduleId: "audit",         manifest: { id: "audit",         name: "Audit Logs",    version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2, currencyOverrides: {} } }, isCore: "true" },
+    { moduleId: "feature-flags", manifest: { id: "feature-flags", name: "Feature Flags", version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 1, currencyOverrides: {} } }, isCore: "true" },
+    { moduleId: "file-service",  manifest: { id: "file-service",  name: "File Service",  version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2, currencyOverrides: {} } }, isCore: "true" },
+    { moduleId: "payments",      manifest: { id: "payments",      name: "Payments",      version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 1, currencyOverrides: {} } }, isCore: "true" },
+    { moduleId: "notifications", manifest: { id: "notifications", name: "Notifications", version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 2, currencyOverrides: {} } }, isCore: "true" },
+    { moduleId: "ai-gateway",    manifest: { id: "ai-gateway",    name: "AI Gateway",    version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 5, currencyOverrides: {} } }, isCore: "true" },
+    { moduleId: "support",       manifest: { id: "support",       name: "Support & Helpdesk", version: "1.0.0", category: "platform", navItems: [], pricing: { priceMonthlyUsd: 5, currencyOverrides: {} } }, isCore: "true" },
     { moduleId: "qk-enquiry",    manifest: { id: "qk-enquiry",    name: "Quickito: Enquiry & Quotation", version: "1.0.0", category: "vertical", navItems: [
       { id: "enquiries", label: "Enquiries", href: "/dashboard/enquiries", icon: "clipboard", requiredRole: "sales" },
       { id: "quotations", label: "Quotations", href: "/dashboard/quotations", icon: "file", requiredRole: "sales" },
@@ -157,7 +156,7 @@ async function main() {
       { id: "deliveries", label: "Deliveries", href: "/dashboard/billing/deliveries", icon: "truck",     requiredRole: "store_keeper" },
       { id: "dispatches", label: "Dispatches", href: "/dashboard/billing/dispatches", icon: "package",   requiredRole: "store_keeper" },
     ], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "false" },
-    { moduleId: "qk-compliance", manifest: { id: "qk-compliance", name: "Quickito: GST / E-invoice", version: "1.0.0", category: "vertical", navItems: [], pricing: { priceMonthlyUsd: 2.5, currencyOverrides: {} } }, isCore: "false" },
+    { moduleId: "qk-compliance", manifest: { id: "qk-compliance", name: "Quickito: GST / E-invoice", version: "1.0.0", category: "vertical", navItems: [], pricing: { priceMonthlyUsd: 1, currencyOverrides: {} } }, isCore: "false" },
   ];
   for (const mod of coreModules) {
     const existingMod = await db.query.moduleRegistry.findFirst({
@@ -211,11 +210,15 @@ async function main() {
     }).onConflictDoNothing();
   }
 
-  // ── Install core modules on demo tenant ─────────────────────────────────────
-  for (const moduleId of CORE_MODULE_IDS) {
+  // ── Sync active modules on demo tenant ──────────────────────────────────────
+  for (const mod of coreModules) {
+    const status = CORE_MODULE_IDS.includes(mod.moduleId) ? "active" : "disabled";
     await db.insert(schema.tenantModules)
-      .values({ tenantId, moduleId, status: "active", installedBy: null })
-      .onConflictDoNothing();
+      .values({ tenantId, moduleId: mod.moduleId, status, installedBy: null })
+      .onConflictDoUpdate({
+        target: [schema.tenantModules.tenantId, schema.tenantModules.moduleId],
+        set: { status },
+      });
   }
   console.log(`✓ ${CORE_MODULE_IDS.length} platform modules active on demo tenant`);
 
@@ -1013,17 +1016,15 @@ async function main() {
     }).onConflictDoNothing();
   }
 
-  for (const moduleId of TRIAL_MODULE_IDS) {
+  for (const mod of coreModules) {
+    const status = TRIAL_MODULE_IDS.includes(mod.moduleId) ? "active" : "disabled";
     await db
       .insert(schema.tenantModules)
-      .values({ tenantId: trialTenantId, moduleId, status: "active", installedBy: null })
-      .onConflictDoNothing();
-  }
-  for (const moduleId of TRIAL_MODULE_IDS) {
-    await db
-      .insert(schema.tenantModules)
-      .values({ tenantId: trialTenantId, moduleId, status: "active", installedBy: null })
-      .onConflictDoNothing();
+      .values({ tenantId: trialTenantId, moduleId: mod.moduleId, status, installedBy: null })
+      .onConflictDoUpdate({
+        target: [schema.tenantModules.tenantId, schema.tenantModules.moduleId],
+        set: { status },
+      });
   }
   await db
     .insert(schema.qkCompanyProfile)
