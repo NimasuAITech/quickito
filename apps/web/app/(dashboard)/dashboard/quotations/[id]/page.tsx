@@ -29,7 +29,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       tenantName={tenant.name}
       canUpdate={can(qkUser, "qk:quotation:update")}
     />
-    {draft && can(qkUser, "qk:quotation:update") && <TermsEditor id={id} initial={data.quotation.terms || DEFAULT_QUOTE_TERMS} />}
+    {draft && can(qkUser, "qk:quotation:update") && <TermsEditor id={id} initial={data.quotation.terms || profile?.defaultTerms || DEFAULT_QUOTE_TERMS} />}
     {draft && (data.quotation.approvedAt ? <p className="mt-4 text-sm">Approved</p>
       : ["owner", "admin"].includes(String(qkUser.tenantRole)) ? <ApproveButton id={id} /> : <p className="mt-4 text-sm">Awaiting owner/admin approval</p>)}
     {data.quotation.meta && <p className="mt-4 text-sm text-muted-foreground print:hidden">Owner: {data.quotation.meta["owner"] || "—"} · Customer PO: {data.quotation.meta["poNumber"] || "—"} · Discount: {data.quotation.meta["discountPct"] || "0"}%</p>}

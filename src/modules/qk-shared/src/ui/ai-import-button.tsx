@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Sparkles, Loader2 } from "lucide-react";
 import { toast } from "@nimasu/ui";
 import type { DocType } from "../ai/extraction-schemas";
+import { useAiGatewayEnabled } from "./ai-gateway-context";
 
 export interface ExtractionCandidate {
   fields: Record<string, unknown>;
@@ -29,8 +30,11 @@ export function AiImportButton({
   label?: string;
   variant?: "dashed" | "ghost";
 }) {
+  const aiEnabled = useAiGatewayEnabled();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+
+  if (!aiEnabled) return null;
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];

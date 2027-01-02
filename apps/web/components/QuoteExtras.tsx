@@ -9,7 +9,7 @@ export function TermsEditor({ id, initial }: { id: string; initial: string }) {
       <label className="text-sm font-medium">Terms &amp; conditions
         <textarea rows={6} value={terms} onChange={(e) => setTerms(e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm font-normal" />
       </label>
-      <button className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground" onClick={() => saveTerms(id, terms)}>Save terms</button>
+      <button className="qk-btn-primary rounded-lg px-4 h-9 text-xs font-semibold" onClick={() => saveTerms(id, terms)}>Save terms</button>
     </div>
   );
 }

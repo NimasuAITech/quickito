@@ -10,7 +10,7 @@ import { getRegisteredModules } from "@nimasu/core-registry";
 import { getBranding } from "@nimasu/platform-branding";
 import { getTenantBillingSummary } from "@/lib/trial-billing";
 import { timelineEnabled } from "@/lib/timeline";
-import { TimelineProvider } from "@nimasu/qk-shared/ui-kit";
+import { TimelineProvider, AiGatewayProvider } from "@nimasu/qk-shared/ui-kit";
 import { formatCurrency } from "@/lib/currency";
 import { db, verifications } from "@nimasu/db-core";
 import { eq } from "drizzle-orm";
@@ -70,12 +70,15 @@ export default async function DashboardLayout({
   const cookieStore = await cookies();
   const defaultCollapsed = cookieStore.get("sidebar_collapsed")?.value === "true";
 
+  const aiEnabled = tenant.activeModules.includes("ai-gateway");
+
   return (
     <>
       <BrandingStyle branding={branding} />
       <TelemetryProvider />
       <Providers>
         <MobileNavProvider>
+          <AiGatewayProvider enabled={aiEnabled}>
           <TimelineProvider enabled={showTimelines}>
           <AIPanelProvider>
             <div className="qk-app-canvas flex flex-col h-screen overflow-hidden">
@@ -142,6 +145,7 @@ export default async function DashboardLayout({
             </div>
           </AIPanelProvider>
           </TimelineProvider>
+          </AiGatewayProvider>
         </MobileNavProvider>
       </Providers>
     </>

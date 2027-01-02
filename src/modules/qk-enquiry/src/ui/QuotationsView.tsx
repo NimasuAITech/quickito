@@ -7,6 +7,7 @@ import {
   ViewTabs,
   TimelineGrid,
   toTimelineItems,
+  useAiGatewayEnabled,
   StatusBadge,
   moneyInr,
   dateShort,
@@ -35,6 +36,7 @@ export interface QuotationRow {
 }
 
 export function QuotationsView({ quotations, canCreate = false }: { quotations: QuotationRow[]; canCreate?: boolean }) {
+  const aiEnabled = useAiGatewayEnabled();
   const columns: Column<QuotationRow>[] = [
     {
       key: "quotationNo",
@@ -71,11 +73,13 @@ export function QuotationsView({ quotations, canCreate = false }: { quotations: 
         actions={
           canCreate ? (
             <div className="flex items-center gap-2">
-              <Link href="/dashboard/quotations/import">
-                <Button variant="outline" data-track="quotation:import"><Sparkles className="h-4 w-4 mr-1.5" /> Import</Button>
-              </Link>
+              {aiEnabled && (
+                <Link href="/dashboard/quotations/import">
+                  <Button variant="outline" data-track="quotation:import"><Sparkles className="h-4 w-4 mr-1.5" /> Import</Button>
+                </Link>
+              )}
               <Link href="/dashboard/quotations/new">
-                <Button data-track="quotation:new"><Plus className="h-4 w-4 mr-1.5" /> Quotation</Button>
+                <Button className="qk-btn-primary h-9 px-3.5 rounded-lg text-xs font-semibold" data-track="quotation:new"><Plus className="h-3.5 w-3.5 mr-1.5" /> Quotation</Button>
               </Link>
             </div>
           ) : undefined

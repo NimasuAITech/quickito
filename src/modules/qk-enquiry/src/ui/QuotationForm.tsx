@@ -157,7 +157,11 @@ export function QuotationForm({
                   <input value={l.description} onChange={(e) => updateLine(i, "description", e.target.value)} placeholder="Description" className={`${inputClass} col-span-12 sm:col-span-4`} />
                   <input value={l.hsn} onChange={(e) => updateLine(i, "hsn", e.target.value)} placeholder="HSN" className={`${inputClass} col-span-3 sm:col-span-1`} />
                   <input type="number" value={l.qty} onChange={(e) => updateLine(i, "qty", e.target.value)} className={`${inputClass} col-span-3 sm:col-span-1 text-right`} />
-                  <input value={l.uom} onChange={(e) => updateLine(i, "uom", e.target.value)} placeholder="UoM" className={`${inputClass} col-span-3 sm:col-span-1`} />
+                  <select value={l.uom.toUpperCase()} onChange={(e) => updateLine(i, "uom", e.target.value)} className={`${inputClass} col-span-3 sm:col-span-1`}>
+                    {Array.from(new Set([...(l.uom ? [l.uom.toUpperCase()] : []), "PCS", "NOS", "KG", "MTR", "SET", "LOT", "BOX"])).map((u) => (
+                      <option key={u} value={u}>{u}</option>
+                    ))}
+                  </select>
                   <input type="number" value={l.rate} onChange={(e) => updateLine(i, "rate", e.target.value)} className={`${inputClass} col-span-3 sm:col-span-2 text-right`} />
                   <input type="number" value={l.taxRate} onChange={(e) => updateLine(i, "taxRate", e.target.value)} className={`${inputClass} col-span-2 sm:col-span-1 text-right`} />
                   <div className="col-span-8 sm:col-span-2 text-right text-sm tabular-nums pr-1">₹{amount.toLocaleString("en-IN")}</div>

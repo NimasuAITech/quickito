@@ -13,11 +13,11 @@ export default async function BrandingSettingsPage() {
     tenantUser.tenantRole === "owner" || tenantUser.tenantRole === "admin";
 
   return (
-    <div className="p-6 max-w-2xl">
-      <h1 className="text-xl font-bold text-foreground mb-1">
+    <div className="max-w-3xl">
+      <h2 className="text-lg font-medium text-foreground mb-1">
         Branding &amp; Appearance
-      </h1>
-      <p className="text-sm text-muted-foreground mb-6">
+      </h2>
+      <p className="text-xs text-muted-foreground mb-6">
         Customize your organization&apos;s theme colors, typography, and email identity.
       </p>
 

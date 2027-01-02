@@ -17,7 +17,7 @@ type CatalogItem = {
   gstRate: string | null;
 };
 const BOX = "mt-1.5 h-10 w-full rounded-lg border border-border bg-card px-3 text-sm font-normal text-foreground";
-const BTN = "rounded-lg border border-border px-4 py-2 text-sm";
+const BTN = "inline-flex items-center gap-1.5 rounded-lg border border-border bg-card hover:bg-accent px-3.5 h-9 text-xs font-semibold text-foreground transition-colors";
 const money = (n: number) => "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const BLANK = { description: "", qty: "1", uom: "pcs", rate: "0", taxRate: "18" };
 
@@ -34,6 +34,7 @@ export function DocWizard({ kind, parties, sources, initial }: { kind: "quote" |
   const [name, setName] = useState("");
   const [added, setAdded] = useState<Option[]>([]);
   const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([]);
+  const [uomOptions, setUomOptions] = useState<string[]>(["PCS", "NOS", "KG", "MTR", "SET", "LOT", "BOX"]);
   const loadSource = async (id: string) => {
     if (!id) return;
     if (kind === "inv") {
@@ -58,9 +59,12 @@ export function DocWizard({ kind, parties, sources, initial }: { kind: "quote" |
   };
   useEffect(() => {
     fetch("/api/qk/inventory/items")
-      .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((d: { items?: CatalogItem[] }) => {
+      .then((r) => (r.ok ? r.json() : { items: [], uoms: [] }))
+      .then((d: { items?: CatalogItem[]; uoms?: { code: string }[] }) => {
         if (Array.isArray(d.items)) setCatalogItems(d.items);
+        if (Array.isArray(d.uoms) && d.uoms.length > 0) {
+          setUomOptions(Array.from(new Set(d.uoms.map((u) => u.code.toUpperCase()))));
+        }
       })
       .catch(() => {});
     if (initial["sourceId"]) {
@@ -75,7 +79,7 @@ export function DocWizard({ kind, parties, sources, initial }: { kind: "quote" |
   const title = quote ? "quotation" : inv ? "tax invoice" : "sales order";
   const inter = h["supply"] !== h["seller"];
   const steps = quote ? ["Quote details", "Costing", "Terms & review"] : inv ? ["Invoice details", "Tax & charges", "Review"] : ["Order details", "Items & delivery", "Review"];
-  const required: [string, string][] = [["partyId", "Customer"], ["date", "Date"], ["due", quote ? "Valid until" : inv ? "Payment due date" : "Requested delivery"], ["owner", "Owner"], ...(kind === "so" ? [["poNumber", "Customer PO number"] as [string, string]] : []), ...(inv ? [["supply", "Place of supply"], ["seller", "Your GST state"]] as [string, string][] : [])];
+  const required: [string, string][] = [["partyId", "Customer"], ["owner", "Customer Owner"], ["date", "Date"], ["due", quote ? "Valid until" : inv ? "Payment due date" : "Requested delivery"], ...(kind === "so" ? [["poNumber", "Customer PO number"] as [string, string]] : []), ...(inv ? [["supply", "Place of supply"], ["seller", "Your GST state"]] as [string, string][] : [])];
 
   const field = (k: string, label: string, type = "text") => (
     <label className="text-xs font-semibold">{label} <b className="text-rose-600">*</b><input type={type} value={h[k] ?? ""} onChange={(e) => set(k, e.target.value)} className={BOX} /></label>
@@ -134,6 +138,15 @@ export function DocWizard({ kind, parties, sources, initial }: { kind: "quote" |
               </select>
             )}
           </div>
+          <label className="text-xs font-semibold">Customer Owner <b className="text-rose-600">*</b>
+            <input
+              type="text"
+              value={h["owner"] ?? ""}
+              placeholder="Alphabets only"
+              onChange={(e) => set("owner", e.target.value.replace(/[^A-Za-z\s]/g, ""))}
+              className={BOX}
+            />
+          </label>
           {kind === "so" && field("poNumber", "Customer PO number")}
           {field("date", quote ? "Quotation date" : inv ? "Invoice date" : "Order date", "date")}
           {field("due", quote ? "Valid until" : inv ? "Payment due date" : "Requested delivery", "date")}
@@ -141,7 +154,6 @@ export function DocWizard({ kind, parties, sources, initial }: { kind: "quote" |
             <select value={h["sourceId"] ?? ""} className={BOX} onChange={async (e) => { const id = e.target.value; set("sourceId", id); if (!id && kind === "inv") return setLines([BLANK]); if (id) await loadSource(id); }}>
               <option value="">None</option>{sources.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select></label>
-          {field("owner", "Owner")}
           {inv && ([["supply", "Place of supply"], ["seller", "Your GST state"]] as const).map(([k, label]) => (
             <label key={k} className="text-xs font-semibold">{label} <b className="text-rose-600">*</b>
               <select value={h[k] ?? ""} onChange={(e) => set(k, e.target.value)} className={BOX}>
@@ -197,8 +209,8 @@ export function DocWizard({ kind, parties, sources, initial }: { kind: "quote" |
                         <input aria-label="Description" value={l.description} onChange={(e) => change("description", e.target.value)} className={BOX + " mb-1.5"} />
                       </td>
                       <td className="w-20 pr-2"><input aria-label="Quantity" value={l.qty} onChange={(e) => change("qty", e.target.value)} className={BOX + " mb-1.5"} /></td>
-                      <td className="w-24 pr-2"><select aria-label="Unit" value={l.uom} onChange={(e) => change("uom", e.target.value)} className={BOX + " mb-1.5"}>
-                        {[...new Set([l.uom, "pcs", "nos", "lot", "set", "kg", "m"])].map((u) => <option key={u} value={u}>{u || "—"}</option>)}
+                      <td className="w-24 pr-2"><select aria-label="Unit" value={l.uom.toUpperCase()} onChange={(e) => change("uom", e.target.value)} className={BOX + " mb-1.5"}>
+                        {[...new Set([...(l.uom ? [l.uom.toUpperCase()] : []), ...uomOptions])].map((u) => <option key={u} value={u}>{u || "—"}</option>)}
                       </select></td>
                       <td className="w-28 pr-2"><input aria-label="Rate" value={l.rate} onChange={(e) => change("rate", e.target.value)} className={BOX + " mb-1.5"} /></td>
                       <td className="w-20 pr-2"><input aria-label="GST percent" value={l.taxRate} onChange={(e) => change("taxRate", e.target.value)} className={BOX + " mb-1.5"} /></td>
@@ -228,7 +240,7 @@ export function DocWizard({ kind, parties, sources, initial }: { kind: "quote" |
             <dl className="grid grid-cols-2 gap-3 py-3 [&_dt]:text-xs [&_dt]:text-muted-foreground [&_dd]:font-semibold">
               <div><dt>Customer</dt><dd>{[...parties, ...added].find((p) => p.id === h["partyId"])?.label}</dd></div>
               <div><dt>{quote ? "Valid until" : inv ? "Due date" : "Delivery date"}</dt><dd>{h["due"]}</dd></div>
-              <div><dt>Owner</dt><dd>{h["owner"]}</dd></div>
+              <div><dt>Customer Owner</dt><dd>{h["owner"]}</dd></div>
               <div><dt>Status after creation</dt><dd>{quote ? "Pending approval" : "Draft"}</dd></div>
             </dl>
             <div className="flex items-end justify-between border-t border-border pt-3">
@@ -245,7 +257,7 @@ export function DocWizard({ kind, parties, sources, initial }: { kind: "quote" |
         <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Not saved yet</span>
         <div className="flex gap-2">
           {step > 0 && <button type="button" className={BTN} onClick={() => setStep(step - 1)}>Back</button>}
-          <button type="button" className="flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground" onClick={next}>
+          <button type="button" className="qk-btn-primary flex items-center gap-2 rounded-lg px-5 h-9 text-xs font-semibold" onClick={next}>
             {step < 2 ? "Continue" : quote ? "Send for approval" : inv ? "Generate invoice" : "Create sales order"}
             <ChevronRight className="h-4 w-4" />
           </button>

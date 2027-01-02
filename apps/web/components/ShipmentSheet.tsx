@@ -141,7 +141,7 @@ export function ShipmentSheet({
       </SheetBody>
       <SheetFooter>
         <span className="text-[11px] text-muted-foreground">{delivery ? "Not saved yet" : "Dispatches selected deliveries & updates warehouse stock"}</span>
-        <button type="button" className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
+        <button type="button" className="qk-btn-primary rounded-lg px-5 h-9 text-xs font-semibold"
           onClick={async () => { const error = await createShipment(kind, h, delivery ? undefined : selectedIds); if (error) setMsg(error); else close(); }}>Create {kind}</button>
       </SheetFooter>
     </Sheet>

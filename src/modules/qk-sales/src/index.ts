@@ -6,6 +6,7 @@ import {
   qkSoFulfillments,
   qkQuotations,
   qkParties,
+  qkCompanyProfile,
   qkItems,
 } from "@nimasu/qk-db";
 import { getQuotation, updateQuotationStatus } from "@nimasu/qk-enquiry";
@@ -236,7 +237,10 @@ export async function createSalesOrder(tenantId: string, createdBy: string, inpu
   const lines = (input.items ?? []).filter((it) => it.description?.trim());
   if (lines.length === 0) throw new Error("At least one line item is required");
   return withTenant(tenantId, async (tx) => {
-    const soNo = await nextSalesOrderNo(tx, tenantId);
+    const [soNo, profile] = await Promise.all([
+      nextSalesOrderNo(tx, tenantId),
+      input.terms ? Promise.resolve(null) : tx.query.qkCompanyProfile.findFirst({ where: eq(qkCompanyProfile.tenantId, tenantId) }),
+    ]);
     const totals = computeTotals(lines);
     const [so] = await tx
       .insert(qkSalesOrders)
@@ -249,7 +253,7 @@ export async function createSalesOrder(tenantId: string, createdBy: string, inpu
         subtotal: String(totals.subtotal),
         taxTotal: String(totals.taxTotal),
         grandTotal: String(totals.grandTotal),
-        terms: input.terms ?? null,
+        terms: input.terms ?? profile?.defaultTerms ?? null,
         notes: input.notes ?? null,
         createdBy,
       })

@@ -1,4 +1,5 @@
 export { PurchaseRequestListView } from "./PurchaseRequestListView";
+export { PurchaseRequestDetailView } from "./PurchaseRequestDetailView";
 export { PurchaseRequestForm } from "./PurchaseRequestForm";
 export { AutoReorderButton } from "./AutoReorderButton";
 export { PurchaseOrderListView } from "./PurchaseOrderListView";

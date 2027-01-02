@@ -68,7 +68,7 @@ export function DataTable<Row>({
                 <th
                   key={c.key}
                   className={cn(
-                    "h-9 bg-[#eff6f3]/75 dark:bg-muted/60 border-b border-[#183e32]/[0.12] dark:border-border px-3 text-[9.5px] font-bold uppercase tracking-[0.065em] text-[#6a7b75] dark:text-muted-foreground whitespace-nowrap",
+                    "py-2.5 bg-muted/80 dark:bg-muted/60 border-b border-border px-3 text-[12px] font-bold uppercase tracking-[0.065em] text-muted-foreground whitespace-nowrap",
                     c.align === "right" ? "text-right" : c.align === "center" ? "text-center" : "text-left"
                   )}
                 >
@@ -93,20 +93,20 @@ export function DataTable<Row>({
                     key={key}
                     onClick={() => clickable && handleRow(row)}
                     className={cn(
-                      "group border-b border-[#183e32]/[0.075] dark:border-border/60 transition-colors duration-150",
-                      clickable && "cursor-pointer hover:bg-[#e8f8f1]/70 dark:hover:bg-accent/40",
-                      !clickable && "hover:bg-[#e8f8f1]/45 dark:hover:bg-accent/25",
-                      isSelected && "bg-[#e8f8f1]/75 dark:bg-accent/50"
+                      "group border-b border-border/60 transition-colors duration-150",
+                      clickable && "cursor-pointer hover:bg-[hsl(var(--brand-soft-hsl))] dark:hover:bg-accent/50",
+                      !clickable && "hover:bg-[hsl(var(--brand-soft-hsl))]/70 dark:hover:bg-accent/30",
+                      isSelected && "bg-[hsl(var(--brand-soft-hsl))] dark:bg-accent/60"
                     )}
                   >
                     {columns.map((c, ci) => (
                       <td
                         key={c.key}
                         className={cn(
-                          "h-[49px] px-3 text-[11.5px] text-[#59645f] dark:text-foreground/80 whitespace-nowrap transition-colors",
-                          ci === 0 && "font-semibold text-[#24302b] dark:text-foreground",
+                          "h-[49px] px-3 text-[14px] text-muted-foreground whitespace-nowrap transition-colors [&_strong]:text-foreground [&_strong]:font-bold",
+                          ci === 0 && "font-bold text-foreground",
                           c.align === "right" ? "text-right" : c.align === "center" ? "text-center" : "text-left",
-                          isSelected && ci === 0 && "shadow-[inset_2px_0_#09a47b]",
+                          isSelected && ci === 0 && "shadow-[inset_2px_0_hsl(var(--primary))]",
                           c.className
                         )}
                       >
@@ -122,7 +122,7 @@ export function DataTable<Row>({
       </div>
 
       {rows.length > 0 && (
-        <div className="h-[43px] flex items-center justify-between px-4 text-[10.5px] text-[#7d8883] dark:text-muted-foreground border-t border-[#183e32]/[0.08] dark:border-border">
+        <div className="min-h-[45px] py-1.5 flex flex-wrap items-center justify-between gap-2 px-4 text-[14px] text-muted-foreground border-t border-border/70">
           <span>
             Showing {start + 1}–{Math.min(start + pageSize, rows.length)} of {rows.length} records
           </span>
@@ -131,7 +131,7 @@ export function DataTable<Row>({
               type="button"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={safePage === 1}
-              className="h-[25px] min-w-[25px] rounded-[4px] border border-[#dde3e0] dark:border-border bg-white dark:bg-background px-2 text-[10px] font-medium text-[#64706a] dark:text-foreground/80 disabled:text-[#afb6b2] disabled:opacity-70 disabled:cursor-not-allowed hover:bg-[#f7f9f8] dark:hover:bg-accent transition-colors"
+              className="h-7 min-w-7 rounded-[4px] border border-border bg-card px-2.5 text-[12px] font-medium text-foreground disabled:text-muted-foreground disabled:opacity-60 disabled:cursor-not-allowed hover:bg-[hsl(var(--brand-soft-hsl))] dark:hover:bg-accent transition-colors"
             >
               Previous
             </button>
@@ -142,10 +142,10 @@ export function DataTable<Row>({
                 onClick={() => setPage(p)}
                 aria-current={p === safePage ? "page" : undefined}
                 className={cn(
-                  "h-[25px] min-w-[25px] rounded-[4px] border px-1.5 text-[10px] font-semibold transition-colors",
+                  "h-7 min-w-7 rounded-[4px] border px-2 text-[12px] font-semibold transition-colors",
                   p === safePage
-                    ? "bg-[#e4f8f0] dark:bg-emerald-500/20 text-[#08775b] dark:text-emerald-300 border-[#b7daca] dark:border-emerald-500/40"
-                    : "border-[#dde3e0] dark:border-border bg-white dark:bg-background text-[#64706a] dark:text-foreground/80 hover:bg-[#f7f9f8] dark:hover:bg-accent"
+                    ? "bg-[hsl(var(--brand-soft-hsl))] text-primary border-primary/30"
+                    : "border-border bg-card text-foreground hover:bg-[hsl(var(--brand-soft-hsl))] dark:hover:bg-accent"
                 )}
               >
                 {p}
@@ -155,7 +155,7 @@ export function DataTable<Row>({
               type="button"
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={safePage === totalPages}
-              className="h-[25px] min-w-[25px] rounded-[4px] border border-[#dde3e0] dark:border-border bg-white dark:bg-background px-2 text-[10px] font-medium text-[#64706a] dark:text-foreground/80 disabled:text-[#afb6b2] disabled:opacity-70 disabled:cursor-not-allowed hover:bg-[#f7f9f8] dark:hover:bg-accent transition-colors"
+              className="h-7 min-w-7 rounded-[4px] border border-border bg-card px-2.5 text-[12px] font-medium text-foreground disabled:text-muted-foreground disabled:opacity-60 disabled:cursor-not-allowed hover:bg-[hsl(var(--brand-soft-hsl))] dark:hover:bg-accent transition-colors"
             >
               Next
             </button>

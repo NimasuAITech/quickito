@@ -17,6 +17,7 @@ import {
   Layers,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { useAiGatewayEnabled } from "./ai-gateway-context";
 
 // Signals cross the Server→Client boundary, so `icon` must be a serializable
 // string key — not a component. The panel maps the key to a lucide icon below.
@@ -86,10 +87,16 @@ export function AIContextPanel({
   record: unknown;
   signals?: ContextSignal[];
 }) {
+  const aiEnabled = useAiGatewayEnabled();
   const [ctx, setCtx] = useState<ContextResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(aiEnabled);
 
   useEffect(() => {
+    if (!aiEnabled) {
+      setLoading(false);
+      setCtx(null);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     fetch("/api/ai/context", {
@@ -110,7 +117,9 @@ export function AIContextPanel({
     return () => {
       cancelled = true;
     };
-  }, [recordType, record]);
+  }, [aiEnabled, recordType, record]);
+
+  if (!aiEnabled && signals.length === 0) return null;
 
   const confidencePct = ctx ? Math.round(ctx.confidence * 100) : 0;
 
@@ -123,7 +132,8 @@ export function AIContextPanel({
         <p className="text-[14px] font-bold text-foreground">{recordLabel}</p>
       </div>
 
-      {/* Context intelligence */}
+      {/* Context intelligence — rendered only when ai-gateway is enabled */}
+      {aiEnabled && (
       <div className="space-y-3">
         <div className="flex items-center gap-2.5">
           <div className="qk-spark-box h-[30px] w-[30px] rounded-[7px] grid place-items-center text-white shrink-0">
@@ -158,6 +168,7 @@ export function AIContextPanel({
           )}
         </div>
       </div>
+      )}
 
       {/* Connected signals */}
       {signals.length > 0 && (

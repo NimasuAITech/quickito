@@ -38,3 +38,11 @@ export const qkCompanyProfile = learnity.table("qk_company_profile", {
   unique("qk_company_profile_tenant_unique").on(t.tenantId),
 ]);
 
+export const DEFAULT_COMPANY_TERMS = `1. Prices are valid for 30 days from the quotation date.
+2. Taxes are charged as applicable.
+3. Payment: 50% advance, balance before dispatch.
+4. Delivery timelines start from order confirmation and advance receipt.
+5. Freight and insurance are extra unless stated.
+6. Payment due within 30 days.
+7. Goods once sold will not be taken back.`;
+

@@ -12,6 +12,7 @@ import {
   qkCompanyProfile,
   qkWarehouses,
   users,
+  DEFAULT_COMPANY_TERMS,
 } from "@/lib/active-db";
 import { eq } from "drizzle-orm";
 import { env } from "@nimasu/config";
@@ -158,6 +159,7 @@ export async function POST(req: NextRequest) {
           legalName: companyName,
           tradeName: companyName,
           email,
+          defaultTerms: DEFAULT_COMPANY_TERMS,
           ...(body.phone ? { phone: body.phone.trim() } : {}),
         }).onConflictDoNothing();
 

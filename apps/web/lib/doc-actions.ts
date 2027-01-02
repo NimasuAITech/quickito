@@ -141,6 +141,7 @@ export async function createTaxInvoice(h: Record<string, string>, input: (EditLi
     }
     const invoice = await createInvoice(tenantId, userId, {
       soId, partyId, dueDate: h["due"] || null, notes: h["notes"] || null,
+      terms: h["terms"] || null,
       interState: h["supply"] !== h["seller"],
       items: lines.map((l) => ({ ...l, soItemId: l.soItemId ?? null, rate: (Math.round(Number(l.rate) * (100 - discount)) / 100).toFixed(2) })),
     });

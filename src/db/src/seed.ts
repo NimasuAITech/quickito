@@ -237,7 +237,7 @@ async function main() {
       bankAccountNo: "00112233445566",
       bankIfsc: "SBIN0001234",
       bankBranch: "MIDC Bhosari",
-      defaultTerms: "1. Payment due within 30 days.\n2. Goods once sold will not be taken back.\n3. Subject to Pune jurisdiction.",
+      defaultTerms: schema.DEFAULT_COMPANY_TERMS,
       policies: "Warranty: 12 months against manufacturing defects.",
     }).onConflictDoNothing();
     console.log("✓ Company profile seeded");
@@ -851,6 +851,7 @@ async function main() {
       email: "trial@beta.mfg",
       country: "India",
       stateCode: "27",
+      defaultTerms: schema.DEFAULT_COMPANY_TERMS,
     })
     .onConflictDoNothing();
   await db

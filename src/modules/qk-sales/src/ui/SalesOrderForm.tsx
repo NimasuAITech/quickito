@@ -78,7 +78,7 @@ export function SalesOrderForm({ customers, items }: { customers: PartyOption[];
 
   return (
     <>
-      <Button onClick={() => setOpen(true)} data-track="sales-order:new"><Plus className="h-4 w-4 mr-1.5" /> SO</Button>
+      <Button className="qk-btn-primary h-9 px-3.5 rounded-lg text-xs font-semibold" onClick={() => setOpen(true)} data-track="sales-order:new"><Plus className="h-3.5 w-3.5 mr-1.5" /> SO</Button>
       <Sheet open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
         <SheetHeader eyebrow="Commercial · Sales order" title="New sales order" description="Create a direct order or convert from a quotation." onClose={() => { setOpen(false); reset(); }} />
         <form onSubmit={submit} className="contents">

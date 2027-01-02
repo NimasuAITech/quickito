@@ -20,7 +20,6 @@ export function GeneralSettingsForm({
 }) {
   const router = useRouter();
   const [name, setName] = useState(initialName);
-  const [slugValue, setSlugValue] = useState(slug);
   const [currency, setCurrency] = useState(initialCurrency);
   const [country, setCountry] = useState(initialCountry);
   const [saving, setSaving] = useState(false);
@@ -42,7 +41,6 @@ export function GeneralSettingsForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: name.trim(),
-          slug: slugValue.trim(),
           currency,
           country: country.trim().toUpperCase(),
         }),
@@ -62,7 +60,7 @@ export function GeneralSettingsForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="rounded-xl border border-border bg-card p-5 space-y-5">
       <div>
         <label className="block text-sm font-medium text-foreground mb-1">
           Organization name
@@ -83,25 +81,15 @@ export function GeneralSettingsForm({
       <div>
         <label className="block text-sm font-medium text-foreground mb-1">
           URL slug
-          {!isAdmin && (
-            <span className="ml-2 text-xs text-muted-foreground">(admin only)</span>
-          )}
+          <span className="ml-2 text-xs font-normal text-muted-foreground">(set at signup, read-only)</span>
         </label>
-        <div className="flex items-center border border-[#b8cac2] dark:border-border rounded-lg overflow-hidden">
-          <span className="px-3 py-2 bg-muted text-muted-foreground text-sm border-r border-border">
-            platform.com/
-          </span>
-          <input
-            type="text"
-            value={slugValue}
-            onChange={(e) => {
-              setSlugValue(e.target.value);
-              setSaved(false);
-            }}
-            readOnly={!isAdmin}
-            className="flex-1 px-3 py-2 text-sm bg-background text-foreground focus:outline-none border-0 shadow-none"
-          />
-        </div>
+        <input
+          type="text"
+          value={slug}
+          readOnly
+          disabled
+          className="w-full border border-border bg-muted text-muted-foreground rounded-lg px-3 py-2 text-sm font-mono cursor-not-allowed"
+        />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -146,20 +134,20 @@ export function GeneralSettingsForm({
       {error && <p className="text-xs text-destructive">{error}</p>}
 
       {isAdmin && (
-        <div className="flex items-center gap-3">
-          <button
-            type="submit"
-            disabled={saving}
-            className="qk-btn-primary inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-60"
-          >
-            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            {saving ? "Saving…" : "Save changes"}
-          </button>
+        <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
           {saved && (
             <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
               <Check className="h-3.5 w-3.5" /> Saved
             </span>
           )}
+          <button
+            type="submit"
+            disabled={saving}
+            className="qk-btn-primary inline-flex items-center gap-2 h-9 px-4 rounded-lg text-xs font-semibold disabled:opacity-60"
+          >
+            {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {saving ? "Saving…" : "Save changes"}
+          </button>
         </div>
       )}
     </form>

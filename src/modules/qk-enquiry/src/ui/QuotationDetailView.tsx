@@ -167,7 +167,7 @@ export function QuotationDetailView({
       </>)}
       </SectionCard>
 
-      {quotation.terms && (
+      {!editor && quotation.terms && (
         <div className="mt-4 rounded-xl border border-border/50 bg-card p-4">
           <h3 className="text-sm font-semibold text-foreground mb-1">Terms &amp; Conditions</h3>
           <p className="text-sm text-muted-foreground whitespace-pre-wrap">{quotation.terms}</p>

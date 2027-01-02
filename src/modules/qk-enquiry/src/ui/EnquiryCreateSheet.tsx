@@ -53,6 +53,7 @@ export function EnquiryCreateSheet({
 
   const [subject, setSubject] = useState("");
   const [partyId, setPartyId] = useState("");
+  const [countryCode, setCountryCode] = useState("+91");
   const [contactName, setContactName] = useState("");
   const [newPartyName, setNewPartyName] = useState("");
   const [newPartyPhone, setNewPartyPhone] = useState("");
@@ -65,13 +66,17 @@ export function EnquiryCreateSheet({
   const [catalogItems, setCatalogItems] = useState<
     { id: string; code: string; name: string; uomCode: string }[]
   >([]);
+  const [uomOptions, setUomOptions] = useState<string[]>(["PCS", "NOS", "KG", "MTR", "SET", "LOT", "BOX"]);
 
   useEffect(() => {
     if (!open) return;
     fetch("/api/qk/inventory/items")
-      .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((d: { items?: { id: string; code: string; name: string; uomCode: string }[] }) => {
+      .then((r) => (r.ok ? r.json() : { items: [], uoms: [] }))
+      .then((d: { items?: { id: string; code: string; name: string; uomCode: string }[]; uoms?: { code: string }[] }) => {
         if (Array.isArray(d.items)) setCatalogItems(d.items);
+        if (Array.isArray(d.uoms) && d.uoms.length > 0) {
+          setUomOptions(Array.from(new Set(d.uoms.map((u) => u.code.toUpperCase()))));
+        }
       })
       .catch(() => {});
   }, [open]);
@@ -80,6 +85,7 @@ export function EnquiryCreateSheet({
     setStep(0);
     setSubject("");
     setPartyId("");
+    setCountryCode("+91");
     setContactName("");
     setNewPartyName("");
     setNewPartyPhone("");
@@ -137,8 +143,19 @@ export function EnquiryCreateSheet({
       setStep(0);
       return;
     }
+    if (contactName && !/^[0-9]{7,15}$/.test(contactName)) {
+      setError("Phone number must contain 7 to 15 digits only");
+      setStep(0);
+      return;
+    }
+    if (meta.owner && !/^[A-Za-z\s]+$/.test(meta.owner.trim())) {
+      setError("Customer Owner must contain alphabets only (no numbers or special characters)");
+      setStep(0);
+      return;
+    }
     setBusy(true);
     setError(null);
+    const formattedPhone = contactName ? `${countryCode} ${contactName}` : null;
     try {
       const res = await fetch("/api/qk/enquiries", {
         method: "POST",
@@ -149,9 +166,14 @@ export function EnquiryCreateSheet({
           source: meta.source || null,
           partyId: !isNewParty && partyId ? partyId : null,
           newParty: isNewParty && newPartyName.trim()
-            ? { name: newPartyName.trim(), phone: newPartyPhone.trim() || null }
+            ? {
+                name: newPartyName.trim(),
+                phone: (newPartyPhone.trim() || contactName) || null,
+                countryCode,
+                customerOwner: meta.owner?.trim() || null,
+              }
             : null,
-          contactName: contactName || null,
+          contactName: formattedPhone,
           details: details || null,
           expectedValue: expectedValue || null,
           nextFollowUpAt: nextFollowUpAt || null,
@@ -227,8 +249,43 @@ export function EnquiryCreateSheet({
                 )}
               </div>
               <div>
-                <label className="block text-xs font-semibold text-foreground mb-1.5">Primary contact</label>
-                <input value={contactName} onChange={(e) => setContactName(e.target.value)} className={`${inputClass} ${aiRing("contactName")}`} />
+                <label className="block text-xs font-semibold text-foreground mb-1.5">Phone number</label>
+                <div className="flex gap-2">
+                  <select
+                    aria-label="Country code"
+                    value={countryCode}
+                    onChange={(e) => setCountryCode(e.target.value)}
+                    className="w-24 shrink-0 border border-border bg-card text-foreground rounded-lg px-2 h-10 text-sm focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary"
+                  >
+                    <option value="+91">+91 (IN)</option>
+                    <option value="+1">+1 (US)</option>
+                    <option value="+44">+44 (UK)</option>
+                    <option value="+971">+971 (AE)</option>
+                    <option value="+65">+65 (SG)</option>
+                    <option value="+49">+49 (DE)</option>
+                    <option value="+61">+61 (AU)</option>
+                    <option value="+81">+81 (JP)</option>
+                  </select>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={15}
+                    value={contactName}
+                    onChange={(e) => setContactName(e.target.value.replace(/\D/g, ""))}
+                    placeholder="Digits only (e.g. 9876543210)"
+                    className={`${inputClass} ${aiRing("contactName")}`}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-foreground mb-1.5">Customer Owner</label>
+                <input
+                  type="text"
+                  value={meta.owner ?? ""}
+                  onChange={(e) => setMeta({ ...meta, owner: e.target.value.replace(/[^A-Za-z\s]/g, "") })}
+                  placeholder="Alphabets only"
+                  className={inputClass}
+                />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-foreground mb-1.5">Expected value (₹)</label>
@@ -257,7 +314,7 @@ export function EnquiryCreateSheet({
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label className="block text-xs font-semibold text-foreground">Requested items</label>
-                <Button type="button" variant="outline" size="sm" onClick={() => setItems((p) => [...p, { description: "", qty: "1", uom: "" }])}>
+                <Button type="button" variant="outline" size="sm" onClick={() => setItems((p) => [...p, { description: "", qty: "1", uom: uomOptions[0] ?? "PCS" }])}>
                   <Plus className="h-3.5 w-3.5 mr-1" /> Add item
                 </Button>
               </div>
@@ -299,7 +356,12 @@ export function EnquiryCreateSheet({
                       <label className="col-span-3 text-xs sm:col-span-1">Qty
                         <input type="number" value={it.qty} onChange={(e) => updateItem(i, "qty", e.target.value)} className={inputClass} /></label>
                       <label className="col-span-2 text-xs sm:col-span-1">Unit
-                        <input value={it.uom} onChange={(e) => updateItem(i, "uom", e.target.value)} className={inputClass} /></label>
+                        <select value={it.uom.toUpperCase()} onChange={(e) => updateItem(i, "uom", e.target.value)} className={inputClass}>
+                          {Array.from(new Set([...(it.uom ? [it.uom.toUpperCase()] : []), ...uomOptions])).map((u) => (
+                            <option key={u} value={u}>{u}</option>
+                          ))}
+                        </select>
+                      </label>
                       <button type="button" title="Remove item" onClick={() => setItems((p) => p.filter((_, idx) => idx !== i))} className="self-end justify-self-end p-2 text-muted-foreground hover:text-rose-600">
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -319,7 +381,16 @@ export function EnquiryCreateSheet({
           <div className="grid gap-3 sm:grid-cols-2">
             {INQUIRY_FIELDS.filter((f) => f[0] === step).map(([, key, label, type]) => (
               <label key={key} className="text-sm">{label}
-                <input type={type ?? "text"} value={meta[key] ?? ""} onChange={(e) => setMeta({ ...meta, [key]: e.target.value })} className="w-full rounded-lg border border-border bg-card px-3 py-2" />
+                <input
+                  type={type ?? "text"}
+                  value={meta[key] ?? ""}
+                  onChange={(e) => {
+                    const val = key === "owner" ? e.target.value.replace(/[^A-Za-z\s]/g, "") : e.target.value;
+                    setMeta({ ...meta, [key]: val });
+                  }}
+                  placeholder={key === "owner" ? "Alphabets only" : undefined}
+                  className="w-full rounded-lg border border-border bg-card px-3 py-2"
+                />
               </label>
             ))}
           </div>

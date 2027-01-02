@@ -33,6 +33,18 @@ const RECORD_FRAMING: Record<string, string> = {
 export const POST = withApiGuard(async (req: NextRequest) => {
   const [tenant, { qkUser }] = await Promise.all([requireTenantContext(), requireSession()]);
 
+  if (!tenant.activeModules.includes("ai-gateway")) {
+    return NextResponse.json({
+      data: {
+        summary: null,
+        recommendedAction: null,
+        confidence: 0,
+        aiAvailable: false,
+        note: "AI Gateway module is not enabled.",
+      },
+    });
+  }
+
   const body = (await req.json()) as { recordType?: string; record?: unknown };
   const recordType = body.recordType ?? "record";
   const record = body.record ?? {};

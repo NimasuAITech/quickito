@@ -143,8 +143,8 @@ export function StockItemWizard({ warehouses, uoms: initialUoms }: { warehouses:
 
   return (
     <>
-      <Button onClick={() => setOpen(true)} data-track="inventory:new-item">
-        <Plus className="h-4 w-4 mr-1.5" /> New stock item
+      <Button className="qk-btn-primary h-9 px-3.5 rounded-lg text-xs font-semibold" onClick={() => setOpen(true)} data-track="inventory:new-item">
+        <Plus className="h-3.5 w-3.5 mr-1.5" /> Stock item
       </Button>
 
       <Sheet open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>

@@ -26,6 +26,17 @@ const DOC_PERMISSION: Record<DocType, QkAction> = {
 export const POST = withApiGuard(async (req: NextRequest) => {
   const [tenant, { qkUser }] = await Promise.all([requireTenantContext(), requireSession()]);
 
+  if (!tenant.activeModules.includes("ai-gateway")) {
+    return NextResponse.json({
+      data: {
+        fields: {},
+        confidence: 0,
+        warnings: ["AI Gateway module is not enabled for this organization."],
+        aiAvailable: false,
+      },
+    }, { status: 403 });
+  }
+
   const form = await req.formData();
   const docType = String(form.get("docType") || "") as DocType;
   const schema = EXTRACTION_SCHEMAS[docType];

@@ -14,6 +14,7 @@ import {
   qkWarehouses,
   qkStockLedger,
   qkMovementReasons,
+  qkCompanyProfile,
 } from "@nimasu/qk-db";
 import { and, eq, desc, asc, count, sql, sum, like as likeOp, inArray } from "drizzle-orm";
 
@@ -259,7 +260,10 @@ export async function createInvoice(
   const lines = (input.items ?? []).filter((it) => it.description?.trim());
   if (lines.length === 0) throw new Error("At least one line item is required");
   return withTenant(tenantId, async (tx) => {
-    const invoiceNo = await nextDocNo(tx, tenantId, "INV", qkInvoices.invoiceNo, qkInvoices);
+    const [invoiceNo, profile] = await Promise.all([
+      nextDocNo(tx, tenantId, "INV", qkInvoices.invoiceNo, qkInvoices),
+      input.terms ? Promise.resolve(null) : tx.query.qkCompanyProfile.findFirst({ where: eq(qkCompanyProfile.tenantId, tenantId) }),
+    ]);
     const interState = input.interState ?? false;
     const totals = computeInvoiceTotals(lines, interState);
 
@@ -277,7 +281,7 @@ export async function createInvoice(
         sgstTotal: String(totals.sgstTotal),
         igstTotal: String(totals.igstTotal),
         grandTotal: String(totals.grandTotal),
-        terms: input.terms ?? null,
+        terms: input.terms ?? profile?.defaultTerms ?? null,
         notes: input.notes ?? null,
         createdBy,
       })

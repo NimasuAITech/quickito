@@ -130,20 +130,20 @@ function NavItemLink({
         href={item.href}
         title={collapsed ? item.label : undefined}
         className={cn(
-          "group flex items-center gap-2.5 min-h-[34px] rounded-[6px] border text-[12px] font-medium transition-all duration-150 whitespace-nowrap",
-          collapsed ? "justify-center px-0" : nested ? "pl-3 pr-[9px] min-h-[31px] text-[11.5px]" : "px-[9px]",
+          "group flex items-center gap-2.5 min-h-[38px] rounded-[8px] border text-[13px] font-medium transition-colors duration-150 whitespace-nowrap",
+          collapsed ? "justify-center px-0" : nested ? "pl-3 pr-[9px] min-h-[34px] text-[12.5px]" : "px-[9px]",
           isActive
-            ? "text-[#eafff7] border-[#6effca]/[0.11] bg-gradient-to-r from-[#27c28b]/20 to-[#27c28b]/[0.07] shadow-[inset_2px_0_#4fe0a9,0_7px_22px_rgba(0,0,0,0.1)]"
-            : "border-transparent text-[#adbbb5] hover:bg-[#8fffd6]/[0.06] hover:border-[#8fffd6]/[0.06] hover:text-white hover:translate-x-[2px]"
+            ? "text-[#f1fcf5] border-[#295444] bg-[#1a4032] shadow-[inset_2px_0_#5be1a7]"
+            : "border-transparent text-[#c1d2c8] hover:bg-[#8fffd6]/[0.06] hover:text-white"
         )}
       >
         <Icon
           className={cn(
-            "shrink-0 transition-all",
+            "shrink-0 transition-colors",
             nested ? "h-[15px] w-[15px]" : "h-[17px] w-[17px]",
             isActive
-              ? "text-[#65f0bb] drop-shadow-[0_0_5px_rgba(101,240,187,0.35)]"
-              : "text-[#9cb0a7] group-hover:text-white"
+              ? "text-[#72e5b2]"
+              : "text-[#9cb8ab] group-hover:text-white"
           )}
         />
         {!collapsed && (
@@ -220,11 +220,11 @@ function SubMenuGroup({
           setOpen((v) => !v);
         }}
         className={cn(
-          "w-full flex items-center gap-2.5 min-h-[34px] rounded-[6px] px-[9px] text-[12px] font-medium transition-colors whitespace-nowrap",
-          hasActiveChild ? "text-[#eafff7]" : "text-[#adbbb5] hover:bg-[#8fffd6]/[0.06] hover:text-white"
+          "w-full flex items-center gap-2.5 min-h-[38px] rounded-[8px] px-[9px] text-[13px] font-medium transition-colors whitespace-nowrap",
+          hasActiveChild ? "text-[#f1fcf5]" : "text-[#c1d2c8] hover:bg-[#8fffd6]/[0.06] hover:text-white"
         )}
       >
-        <Receipt className={cn("h-[17px] w-[17px] shrink-0", hasActiveChild ? "text-[#65f0bb]" : "text-[#9cb0a7]")} />
+        <Receipt className={cn("h-[17px] w-[17px] shrink-0", hasActiveChild ? "text-[#72e5b2]" : "text-[#9cb8ab]")} />
         <span className="flex-1 text-left truncate">{label}</span>
         <ChevronDown className={cn("h-3.5 w-3.5 text-[#73847c] transition-transform", isOpen ? "" : "-rotate-90")} />
       </button>

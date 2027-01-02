@@ -120,7 +120,7 @@ export function InvoicesListView({
                 data-track="invoice:new"
                 className="qk-btn-primary inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-xs font-semibold"
               >
-                <Plus className="h-3.5 w-3.5" /> New invoice
+                <Plus className="h-3.5 w-3.5" /> Invoice
               </Link>
             )}
           </div>

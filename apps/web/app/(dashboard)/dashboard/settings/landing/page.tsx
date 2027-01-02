@@ -20,10 +20,10 @@ export default async function LandingSettingsPage() {
   const fileNames = Object.keys(staticLanding.files ?? {});
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-3xl">
       <h2 className="text-lg font-medium text-foreground mb-6">Landing Page</h2>
 
-      <form action="/api/v1/settings/landing" method="post" encType="multipart/form-data" className="space-y-6">
+      <form action="/api/v1/settings/landing" method="post" encType="multipart/form-data" className="rounded-xl border border-border bg-card p-5 space-y-5">
         <div>
           <label className="block text-sm font-medium text-foreground mb-1">
             Headline
@@ -183,12 +183,14 @@ export default async function LandingSettingsPage() {
           </label>
         </div>
 
-        <button
-          type="submit"
-          className="qk-btn-primary px-4 py-2 rounded-lg text-sm font-medium"
-        >
-          Save landing page
-        </button>
+        <div className="flex justify-end pt-4 border-t border-border">
+          <button
+            type="submit"
+            className="qk-btn-primary h-9 px-4 rounded-lg text-xs font-semibold"
+          >
+            Save landing page
+          </button>
+        </div>
       </form>
     </div>
   );

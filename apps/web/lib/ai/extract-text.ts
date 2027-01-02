@@ -55,11 +55,22 @@ export async function extractText(
     return { text: parts.join("\n\n"), warnings };
   }
 
-  // DOCX
-  if (mime.includes("word") || mime.includes("officedocument.wordprocessing") || e === "docx") {
-    const mammoth = await import("mammoth");
-    const { value } = await mammoth.extractRawText({ buffer: buf });
-    return { text: value ?? "", warnings };
+  // DOC / DOCX
+  if (mime.includes("word") || mime.includes("officedocument.wordprocessing") || e === "docx" || e === "doc") {
+    try {
+      const mammoth = await import("mammoth");
+      const { value } = await mammoth.extractRawText({ buffer: buf });
+      if (value && value.trim().length > 0) {
+        return { text: value, warnings };
+      }
+    } catch {
+      // Legacy binary .doc fallback below
+    }
+    const raw = buf.toString("utf8").replace(/[^\x20-\x7E\r\n\t]+/g, " ").replace(/ {2,}/g, " ").trim();
+    if (!raw) {
+      warnings.push("Could not extract readable text from .doc file. Try saving as .docx, .txt, or .xlsx.");
+    }
+    return { text: raw, warnings };
   }
 
   // Plain text fallback

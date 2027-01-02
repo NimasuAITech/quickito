@@ -7,6 +7,8 @@ import {
   qkQuotationItems,
   qkFollowups,
   qkParties,
+  qkCompanyProfile,
+  DEFAULT_COMPANY_TERMS,
 } from "@nimasu/qk-db";
 import { and, eq, desc, count, sql, asc, isNull } from "drizzle-orm";
 import { nextEnquiryNo, nextQuotationNo } from "./numbering";
@@ -350,7 +352,10 @@ export async function createQuotation(tenantId: string, createdBy: string, input
   const lines = (input.items ?? []).filter((it) => it.description?.trim());
   if (lines.length === 0) throw new Error("At least one line item is required");
   return withTenant(tenantId, async (tx) => {
-    const quotationNo = await nextQuotationNo(tx, tenantId);
+    const [quotationNo, profile] = await Promise.all([
+      nextQuotationNo(tx, tenantId),
+      input.terms ? Promise.resolve(null) : tx.query.qkCompanyProfile.findFirst({ where: eq(qkCompanyProfile.tenantId, tenantId) }),
+    ]);
     const totals = computeTotals(lines);
     const [quotation] = await tx
       .insert(qkQuotations)
@@ -364,7 +369,7 @@ export async function createQuotation(tenantId: string, createdBy: string, input
         subtotal: String(totals.subtotal),
         taxTotal: String(totals.taxTotal),
         grandTotal: String(totals.grandTotal),
-        terms: input.terms ?? DEFAULT_QUOTE_TERMS,
+        terms: input.terms ?? profile?.defaultTerms ?? DEFAULT_QUOTE_TERMS,
         notes: input.notes ?? null,
         createdBy,
       })
@@ -524,11 +529,7 @@ export async function replaceQuotationLines(tenantId: string, id: string, input:
   });
 }
 
-export const DEFAULT_QUOTE_TERMS = `1. Prices are valid for 30 days from the quotation date.
-2. Taxes are charged as applicable.
-3. Payment: 50% advance, balance before dispatch.
-4. Delivery timelines start from order confirmation and advance receipt.
-5. Freight and insurance are extra unless stated.`;
+export const DEFAULT_QUOTE_TERMS = DEFAULT_COMPANY_TERMS;
 
 export async function updateQuotationTerms(tenantId: string, id: string, terms: string) {
   return withTenant(tenantId, (tx) => tx.update(qkQuotations).set({ terms, approvedBy: null, approvedAt: null, updatedAt: new Date() })

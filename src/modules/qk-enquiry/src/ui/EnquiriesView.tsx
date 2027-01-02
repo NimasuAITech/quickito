@@ -1,7 +1,7 @@
 "use client";
 
 import { StatCard, Button } from "@nimasu/ui";
-import { PageHeader, DataTable, ViewTabs, TimelineGrid, toTimelineItems, type Column } from "@nimasu/qk-shared/ui-kit";
+import { PageHeader, DataTable, ViewTabs, TimelineGrid, toTimelineItems, useAiGatewayEnabled, type Column } from "@nimasu/qk-shared/ui-kit";
 import { ClipboardList, TrendingUp, Clock, FileText, Users, Sparkles } from "lucide-react";
 import Link from "next/link";
 import type { QkEnquiryMetrics } from "../index";
@@ -47,6 +47,7 @@ export function EnquiriesView({
   canCreate?: boolean;
   canUpdate?: boolean;
 }) {
+  const aiEnabled = useAiGatewayEnabled();
   const columns: Column<EnquiryRow>[] = [
     {
       key: "enquiryNo",
@@ -91,9 +92,11 @@ export function EnquiriesView({
         subtitle="Qualify incoming demand, technical feasibility, and commercial fit."
         actions={canCreate ? (
           <div className="flex items-center gap-2">
-            <Link href="/dashboard/enquiries/import">
-              <Button variant="outline" data-track="enquiry:import"><Sparkles className="h-4 w-4 mr-1.5" /> Import</Button>
-            </Link>
+            {aiEnabled && (
+              <Link href="/dashboard/enquiries/import">
+                <Button variant="outline" data-track="enquiry:import"><Sparkles className="h-4 w-4 mr-1.5" /> Import</Button>
+              </Link>
+            )}
             <EnquiryForm parties={parties} />
           </div>
         ) : undefined}

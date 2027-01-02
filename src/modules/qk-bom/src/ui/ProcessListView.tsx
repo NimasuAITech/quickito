@@ -59,7 +59,7 @@ function ProcessForm({ machines }: { machines: MachineOption[] }) {
 
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
-      <DialogTrigger asChild><Button data-track="bom:new-process"><Plus className="h-4 w-4 mr-1.5" /> Process</Button></DialogTrigger>
+      <DialogTrigger asChild><Button className="qk-btn-primary h-9 px-3.5 rounded-lg text-xs font-semibold" data-track="bom:new-process"><Plus className="h-3.5 w-3.5 mr-1.5" /> Process</Button></DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader><DialogTitle>New Process / Routing</DialogTitle></DialogHeader>
         <form onSubmit={submit} className="space-y-4">

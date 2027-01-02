@@ -8,8 +8,11 @@ import { withApiGuard } from "@/lib/api-handler";
 
 export const POST = withApiGuard(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
-  const [tenant, { qkUser }] = await Promise.all([requireTenantContext(), requireSession()]);
-  if (!can(qkUser, "qk:purchase:approve")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const [tenant, { tenantUser, qkUser }] = await Promise.all([requireTenantContext(), requireSession()]);
+  const isOwnerOrAdmin = tenantUser.tenantRole === "owner" || tenantUser.tenantRole === "admin";
+  if (!isOwnerOrAdmin && !can(qkUser, "qk:purchase:approve")) {
+    return NextResponse.json({ error: "Only Admin or Owner can approve purchase orders" }, { status: 403 });
+  }
   const body = (await req.json()) as { decision?: "approved" | "rejected"; note?: string | null };
   if (body.decision !== "approved" && body.decision !== "rejected") return NextResponse.json({ error: "decision must be 'approved' or 'rejected'" }, { status: 400 });
   const row = await decidePurchaseOrder(tenant.id, qkUser.id, id, body.decision, body.note ?? null);

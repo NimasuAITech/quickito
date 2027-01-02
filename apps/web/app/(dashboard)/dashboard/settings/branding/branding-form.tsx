@@ -71,7 +71,7 @@ export function BrandingForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="rounded-xl border border-border bg-card p-5 space-y-5">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
         <div>
           <label className="block text-sm font-medium text-foreground mb-1">
@@ -213,21 +213,21 @@ export function BrandingForm({
       )}
 
       {isAdmin && (
-        <div className="flex items-center gap-3 pt-2">
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-          >
-            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            Save Branding
-          </button>
+        <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
           {saved && (
-            <span className="inline-flex items-center gap-1 text-sm text-emerald-700 dark:text-emerald-400">
-              <Check className="h-4 w-4" />
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+              <Check className="h-3.5 w-3.5" />
               Branding saved
             </span>
           )}
+          <button
+            type="submit"
+            disabled={saving}
+            className="qk-btn-primary inline-flex items-center gap-2 h-9 px-4 rounded-lg text-xs font-semibold disabled:opacity-50"
+          >
+            {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            Save Branding
+          </button>
         </div>
       )}
     </form>

@@ -15,8 +15,8 @@ export function EnquiryForm({ parties }: { parties: PartyOption[] }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)} data-track="enquiry:new">
-        <Plus className="h-4 w-4 mr-1.5" /> Inquiry
+      <Button className="qk-btn-primary h-9 px-3.5 rounded-lg text-xs font-semibold" onClick={() => setOpen(true)} data-track="enquiry:new">
+        <Plus className="h-3.5 w-3.5 mr-1.5" /> Inquiry
       </Button>
       <EnquiryCreateSheet parties={parties} open={open} onOpenChange={setOpen} />
     </>

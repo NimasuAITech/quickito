@@ -10,6 +10,7 @@ import type { StockBalanceRow, WarehouseOption, ItemOption, ReasonOption, QkInve
 import { StockAdjustForm } from "./StockAdjustForm";
 import { StockTransferForm } from "./StockTransferForm";
 import { StockItemWizard } from "./StockItemWizard";
+import { StockImportSheet } from "./StockImportSheet";
 
 export function StockDashboardView({
   balances,
@@ -93,6 +94,7 @@ export function StockDashboardView({
         subtitle="Real-time stock levels across warehouses."
         actions={
           <div className="flex items-center gap-2">
+            {canAdjust && <StockImportSheet warehouses={warehouses} />}
             {canAdjust && <StockItemWizard warehouses={warehouses} />}
             {canAdjust && <StockAdjustForm warehouses={warehouses} items={items} reasons={reasons} />}
             {canTransfer && <StockTransferForm warehouses={warehouses} items={items} reasons={reasons} />}

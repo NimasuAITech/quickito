@@ -26,7 +26,9 @@ export function EnquiryImportWizard({ parties }: { parties: PartyOption[] }) {
 
   const [subject, setSubject] = useState("");
   const [partyId, setPartyId] = useState("");
+  const [countryCode, setCountryCode] = useState("+91");
   const [contactName, setContactName] = useState("");
+  const [customerOwner, setCustomerOwner] = useState("");
   const [details, setDetails] = useState("");
   const [nextFollowUpAt, setNextFollowUpAt] = useState("");
   const [items, setItems] = useState<ReviewItem[]>([]);
@@ -67,7 +69,8 @@ export function EnquiryImportWizard({ parties }: { parties: PartyOption[] }) {
         body: JSON.stringify({
           subject,
           partyId: partyId || null,
-          contactName: contactName || null,
+          contactName: contactName ? `${countryCode} ${contactName}` : null,
+          meta: customerOwner.trim() ? { owner: customerOwner.trim() } : undefined,
           details: details || null,
           nextFollowUpAt: nextFollowUpAt || null,
           items: items.filter((i) => i.description.trim()).map((i) => ({ description: i.description, qty: i.qty || "1", uom: i.uom || null })),
@@ -116,12 +119,43 @@ export function EnquiryImportWizard({ parties }: { parties: PartyOption[] }) {
               <label className="block text-xs font-semibold text-foreground mb-1.5">Customer</label>
               <select value={partyId} onChange={(e) => setPartyId(e.target.value)} className={inputClass}>
                 <option value="">— Select —</option>
-                {parties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {Array.from(new Map(parties.map((p) => [p.name.trim().toLowerCase(), p])).values()).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1.5">Contact</label>
-              <input value={contactName} onChange={(e) => setContactName(e.target.value)} className={inputClass} />
+              <label className="block text-xs font-semibold text-foreground mb-1.5">Phone number</label>
+              <div className="flex gap-2">
+                <select
+                  aria-label="Country code"
+                  value={countryCode}
+                  onChange={(e) => setCountryCode(e.target.value)}
+                  className="w-24 shrink-0 border border-border bg-card text-foreground rounded-lg px-2 h-10 text-sm"
+                >
+                  <option value="+91">+91 (IN)</option>
+                  <option value="+1">+1 (US)</option>
+                  <option value="+44">+44 (UK)</option>
+                  <option value="+971">+971 (AE)</option>
+                  <option value="+65">+65 (SG)</option>
+                </select>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={15}
+                  value={contactName}
+                  onChange={(e) => setContactName(e.target.value.replace(/\D/g, ""))}
+                  placeholder="Digits only"
+                  className={inputClass}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-foreground mb-1.5">Customer Owner</label>
+              <input
+                value={customerOwner}
+                onChange={(e) => setCustomerOwner(e.target.value.replace(/[^A-Za-z\s]/g, ""))}
+                placeholder="Alphabets only"
+                className={inputClass}
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-foreground mb-1.5">Response due</label>

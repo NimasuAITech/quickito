@@ -14,7 +14,7 @@ import {
   type Column,
   type StatusTone,
 } from "@nimasu/qk-shared/ui-kit";
-import { ShoppingCart, IndianRupee, PackageOpen, Users } from "lucide-react";
+import { ShoppingCart, IndianRupee, PackageOpen, Users, Plus } from "lucide-react";
 import type { SalesOrderRow, QkSalesMetrics, PartyOption, ItemOption, AcceptedQuotationOption } from "../index";
 import { ConvertFromQuotationDialog } from "./ConvertFromQuotationDialog";
 
@@ -121,7 +121,13 @@ export function SalesOrderBoardView({
           canCreate ? (
             <div className="flex items-center gap-2">
               <ConvertFromQuotationDialog quotations={convertibleQuotations} />
-              <Link href="/dashboard/sales-orders/new" className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">+ Sales order</Link>
+              <Link
+                href="/dashboard/sales-orders/new"
+                data-track="sales-order:new"
+                className="qk-btn-primary inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-xs font-semibold"
+              >
+                <Plus className="h-3.5 w-3.5" /> Sales order
+              </Link>
             </div>
           ) : undefined
         }

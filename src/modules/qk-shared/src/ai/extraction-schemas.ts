@@ -90,17 +90,21 @@ export const EXTRACTION_SCHEMAS: Record<DocType, ExtractionSchema> = {
       ] },
     ],
   },
-  // Review-only this pass — no create route yet.
   product_list: {
-    label: "Product list",
-    saveable: false,
+    label: "Stock item list",
+    saveable: true,
     fields: [
-      { key: "items", label: "Products", type: "lineItems", itemShape: [
-        { key: "code", label: "Code", type: "string" },
+      { key: "items", label: "Stock items", type: "lineItems", itemShape: [
+        { key: "code", label: "SKU / Code", type: "string" },
         { key: "name", label: "Name", type: "string" },
+        { key: "type", label: "Type (finished_good, raw_material, wip, consumable)", type: "string" },
+        { key: "uom", label: "Unit (PCS, NOS, KG, MTR, SET, LOT, BOX)", type: "string" },
         { key: "hsn", label: "HSN", type: "string" },
-        { key: "uom", label: "Unit", type: "string" },
-        { key: "rate", label: "Rate", type: "number" },
+        { key: "gstRate", label: "GST %", type: "number" },
+        { key: "standardCost", label: "Standard cost", type: "number" },
+        { key: "sellingPrice", label: "Selling price", type: "number" },
+        { key: "reorderLevel", label: "Reorder level", type: "number" },
+        { key: "openingQty", label: "Opening stock qty", type: "number" },
       ] },
     ],
   },

@@ -20,22 +20,32 @@ export const POST = withApiGuard(async (req: NextRequest) => {
   if (!can(qkUser, "qk:enquiry:create")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const body = (await req.json()) as CreateEnquiryInput & {
-    newParty?: { name: string; phone?: string | null } | null;
+    newParty?: {
+      name: string;
+      phone?: string | null;
+      countryCode?: string | null;
+      customerOwner?: string | null;
+    } | null;
   };
 
   if (!body.subject || !body.subject.trim()) return NextResponse.json({ error: "subject is required" }, { status: 400 });
 
-  // If a new party was requested, create it first and use its ID.
+  // If a new party was requested, create it in qk_parties.
   let resolvedPartyId = body.partyId ?? null;
   if (body.newParty?.name?.trim()) {
+    const customerName = body.newParty.name.trim();
+    const fullPhone = body.newParty.phone
+      ? `${body.newParty.countryCode ?? "+91"} ${body.newParty.phone}`.trim()
+      : null;
     const [newParty] = await withTenant(tenant.id, async (tx) =>
       tx
         .insert(qkParties)
         .values({
           tenantId: tenant.id,
           kind: "customer",
-          name: body.newParty!.name.trim(),
-          ...(body.newParty!.phone ? { phone: body.newParty!.phone } : {}),
+          name: customerName,
+          ...(fullPhone ? { phone: fullPhone } : {}),
+          ...(body.newParty?.customerOwner ? { contactPerson: body.newParty.customerOwner } : {}),
         })
         .returning({ id: qkParties.id })
     );

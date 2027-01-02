@@ -9,6 +9,7 @@ import {
   qkGrn,
   qkGrnItems,
   qkParties,
+  qkCompanyProfile,
   qkItems,
   qkUom,
   qkWarehouses,
@@ -380,7 +381,10 @@ export async function createPurchaseOrder(tenantId: string, createdBy: string, i
   const lines = (input.items ?? []).filter((it) => it.description?.trim());
   if (lines.length === 0) throw new Error("At least one line item is required");
   return withTenant(tenantId, async (tx) => {
-    const poNo = await nextDocNo(tx, tenantId, "PO", qkPurchaseOrders.poNo, qkPurchaseOrders);
+    const [poNo, profile] = await Promise.all([
+      nextDocNo(tx, tenantId, "PO", qkPurchaseOrders.poNo, qkPurchaseOrders),
+      input.terms ? Promise.resolve(null) : tx.query.qkCompanyProfile.findFirst({ where: eq(qkCompanyProfile.tenantId, tenantId) }),
+    ]);
     const totals = computePoTotals(lines);
     const [po] = await tx
       .insert(qkPurchaseOrders)
@@ -394,7 +398,7 @@ export async function createPurchaseOrder(tenantId: string, createdBy: string, i
         subtotal: String(totals.subtotal),
         taxTotal: String(totals.taxTotal),
         grandTotal: String(totals.grandTotal),
-        terms: input.terms ?? null,
+        terms: input.terms ?? profile?.defaultTerms ?? null,
         notes: input.notes ?? null,
         createdBy,
       })

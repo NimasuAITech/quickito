@@ -18,18 +18,17 @@ export default async function ComplianceSettingsPage() {
   const creds = await getGspCredentials(tenant.id);
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-3xl">
       <div className="mb-6">
-        <div className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-1">Settings</div>
-        <h1 className="text-2xl font-semibold text-gray-900">E-invoice / GSP Credentials</h1>
-        <p className="text-sm text-gray-500 mt-1">
+        <h2 className="text-lg font-medium text-foreground">E-invoice / GSP Credentials</h2>
+        <p className="text-xs text-muted-foreground mt-1">
           Configure your GSP (GST Suvidha Provider) or direct IRP credentials for generating IRNs and e-way bills.
           Passwords are encrypted with AES-256 and never stored in plaintext.
         </p>
       </div>
 
       {/* Mode indicator */}
-      <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-6 text-sm text-amber-800">
+      <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3 mb-6 text-xs text-amber-700 dark:text-amber-300">
         <strong>Current mode:</strong>{" "}
         {process.env.QK_COMPLIANCE_MODE === "live"
           ? "Live — calls real NIC IRP. Ensure credentials are valid before generating IRNs."
@@ -189,10 +188,10 @@ export default async function ComplianceSettingsPage() {
             </div>
           </div>
 
-          <div className="pt-2 flex gap-3">
+          <div className="pt-4 border-t border-border flex justify-end gap-3">
             <button
               type="submit"
-              className="bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
+              className="qk-btn-primary h-9 px-4 rounded-lg text-xs font-semibold"
             >
               {creds ? "Update Credentials" : "Save Credentials"}
             </button>
