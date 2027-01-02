@@ -5,12 +5,11 @@ import { memberships } from "@/lib/active-db";
 import { eq, and } from "drizzle-orm";
 import { resolveVerticalUsers } from "./active-vertical";
 import { requireTenantContext } from "./tenant";
-import type { TenantUser, EduUser, QkUser } from "@nimasu/types";
+import type { TenantUser, QkUser } from "@nimasu/types";
 
 export async function requireSession(): Promise<{
   session: Awaited<ReturnType<typeof auth.api.getSession>>;
   tenantUser: TenantUser;
-  eduUser: EduUser;
   qkUser: QkUser;
 }> {
   const h = await headers();
@@ -46,8 +45,8 @@ export async function requireSession(): Promise<{
     tenantRole: membership.role as TenantUser["tenantRole"],
   };
 
-  const { eduUser, qkUser } = await resolveVerticalUsers(tenantUser, tenant.id);
+  const { qkUser } = await resolveVerticalUsers(tenantUser, tenant.id);
 
-  return { session, tenantUser, eduUser, qkUser };
+  return { session, tenantUser, qkUser };
 }
 

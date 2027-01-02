@@ -25,6 +25,9 @@ interface BrandBarProps {
   userName: string;
   userEmail: string;
   tenantName?: string;
+  logoUrl?: string | null;
+  defaultWarehouseName?: string | null;
+  defaultWarehouseLocation?: string | null;
   supportEnabled?: boolean;
 }
 
@@ -42,6 +45,9 @@ export function BrandBar({
   userName,
   userEmail,
   tenantName,
+  logoUrl,
+  defaultWarehouseName,
+  defaultWarehouseLocation,
   supportEnabled = false,
 }: BrandBarProps) {
   const router = useRouter();
@@ -122,17 +128,35 @@ export function BrandBar({
           <Menu className="h-[18px] w-[18px]" />
         </button>
 
-        <Link href="/dashboard" className="flex items-center gap-2.5 shrink-0 group">
-          <div className="qk-brand-mark w-[30px] h-[30px] flex items-center justify-center text-white font-bold text-sm tracking-[-0.04em]">
-            Q
-          </div>
+        <Link
+          href="/"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Open landing page"
+          className="flex items-center gap-2.5 shrink-0 group"
+        >
+          {logoUrl ? (
+            <img
+              src={logoUrl}
+              alt={tenantName ?? "Company"}
+              className="w-[30px] h-[30px] rounded-md object-contain shrink-0"
+            />
+          ) : (
+            <img
+              src="/assets/quickito-logo.svg"
+              alt={tenantName ?? "Quickito"}
+              className="w-[30px] h-[30px] object-contain shrink-0"
+            />
+          )}
           <div className="hidden sm:flex items-center gap-2">
-            <span className="text-[15px] font-extrabold tracking-[-0.03em] text-foreground">
-              Quickito
+            <span className="text-[15px] font-extrabold tracking-[-0.03em] text-foreground max-w-[14rem] truncate">
+              {tenantName ?? "Quickito"}
             </span>
-            <span className="hidden lg:inline-flex text-[10px] font-bold uppercase tracking-[0.05em] text-[#08775b] dark:text-emerald-300 bg-gradient-to-r from-[#e0f8ef] to-[#ecf8ff] dark:from-emerald-500/20 dark:to-sky-500/15 border border-[#08775b]/15 dark:border-emerald-400/20 rounded px-1.5 py-[3px] leading-none">
-              Manufacturing
-            </span>
+            {(defaultWarehouseLocation || defaultWarehouseName) && (
+              <span className="hidden lg:inline-flex text-[11px] font-semibold text-[#08775b] dark:text-emerald-300 bg-gradient-to-r from-[#e0f8ef] to-[#ecf8ff] dark:from-emerald-500/20 dark:to-sky-500/15 border border-[#08775b]/15 dark:border-emerald-400/20 rounded px-2 py-[3px] leading-none max-w-[12rem] truncate">
+                {defaultWarehouseLocation || defaultWarehouseName}
+              </span>
+            )}
             <ChevronRight className="hidden lg:block h-3.5 w-3.5 text-muted-foreground/70 group-hover:translate-x-0.5 transition-transform" />
           </div>
         </Link>
@@ -156,13 +180,15 @@ export function BrandBar({
 
       {/* Right controls */}
       <div className="flex items-center justify-end gap-2 md:gap-2.5 shrink-0">
-        {tenantName && (
-          <div className="hidden lg:flex items-center gap-2 rounded-full border border-[#165642]/10 dark:border-emerald-400/20 bg-[#ecf6f2]/80 dark:bg-emerald-500/10 px-3 py-1.5 mr-1 text-[12px] font-semibold text-[#3e4944] dark:text-emerald-100">
-            <span className="qk-site-dot h-[7px] w-[7px] rounded-full shrink-0" />
-            <span className="truncate max-w-[11rem]">{tenantName}</span>
-            <ChevronRight className="h-3 w-3 text-muted-foreground/70 shrink-0" />
-          </div>
-        )}
+        <Link
+          href="/dashboard/settings#warehouses"
+          title="Configure warehouses & stores"
+          className="hidden lg:flex items-center gap-2 rounded-full border border-[#165642]/10 dark:border-emerald-400/20 bg-[#ecf6f2]/80 dark:bg-emerald-500/10 hover:bg-[#dff1ea] dark:hover:bg-emerald-500/20 px-3 py-1.5 mr-1 text-[12px] font-semibold text-[#3e4944] dark:text-emerald-100 transition-colors"
+        >
+          <span className="qk-site-dot h-[7px] w-[7px] rounded-full shrink-0" />
+          <span className="truncate max-w-[11rem]">{defaultWarehouseName ?? "Main Store"}</span>
+          <ChevronRight className="h-3 w-3 text-muted-foreground/70 shrink-0" />
+        </Link>
 
         <ThemeToggle />
 

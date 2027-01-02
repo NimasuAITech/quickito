@@ -11,9 +11,12 @@ import { getBranding } from "@nimasu/platform-branding";
 import { getTenantBillingSummary } from "@/lib/trial-billing";
 import { timelineEnabled } from "@/lib/timeline";
 import { TimelineProvider, AiGatewayProvider } from "@nimasu/qk-shared/ui-kit";
+import { getCompanyProfile } from "@nimasu/qk-shared";
+import { withTenant, qkWarehouses } from "@nimasu/qk-db";
+import { getSignedUrl } from "@nimasu/platform-file-service";
 import { formatCurrency } from "@/lib/currency";
 import { db, verifications } from "@nimasu/db-core";
-import { eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { BrandingStyle } from "../../components/BrandingStyle";
 import { TelemetryProvider } from "../../components/TelemetryProvider";
@@ -41,18 +44,31 @@ export default async function DashboardLayout({
     redirect("/suspended");
   }
 
-  const [allManifests, branding, billingSummary, showTimelines] = await Promise.all([
+  const [allManifests, branding, billingSummary, showTimelines, companyProfile, defaultWarehouse] = await Promise.all([
     getRegisteredModules(),
     getBranding(tenant.id),
     getTenantBillingSummary(tenant.id).catch(() => null),
     timelineEnabled(tenant.id, tenant.slug).catch(() => false),
+    getCompanyProfile(tenant.id).catch(() => undefined),
+    withTenant(tenant.id, (tx) =>
+      tx
+        .select({ name: qkWarehouses.name, location: qkWarehouses.location })
+        .from(qkWarehouses)
+        .where(eq(qkWarehouses.tenantId, tenant.id))
+        .orderBy(desc(qkWarehouses.isDefault), asc(qkWarehouses.name))
+        .limit(1)
+    ).then((rows) => rows[0] ?? null).catch(() => null),
   ]);
+
+  const logoUrl = companyProfile?.logoFileId
+    ? await getSignedUrl(companyProfile.logoFileId, tenant.id).catch(() => null)
+    : null;
 
   const activeManifests = (allManifests as ModuleManifest[]).filter((m) =>
     tenant.activeModules.includes(m.id)
   );
 
-  const { eduUser, qkUser, tenantUser } = sessionResult;
+  const { qkUser, tenantUser } = sessionResult;
 
   // Enforce password change on first login for admin-created accounts
   const forcePwRow = await db.query.verifications.findFirst({
@@ -65,7 +81,7 @@ export default async function DashboardLayout({
   // Nav gating is vertical-owned — the active-vertical shim decides which module
   // nav items this user sees + which are read-only. The skeleton stays agnostic.
   const allNav = activeManifests.flatMap((m) => m.navItems ?? []);
-  const { navItems, readOnlyModules } = filterNavItems(allNav, { tenantUser, eduUser, qkUser });
+  const { navItems, readOnlyModules } = filterNavItems(allNav, { tenantUser, qkUser });
 
   const cookieStore = await cookies();
   const defaultCollapsed = cookieStore.get("sidebar_collapsed")?.value === "true";
@@ -87,6 +103,9 @@ export default async function DashboardLayout({
                 userName={tenantUser.name}
                 userEmail={tenantUser.email}
                 tenantName={tenant.name}
+                logoUrl={logoUrl}
+                defaultWarehouseName={defaultWarehouse?.name ?? null}
+                defaultWarehouseLocation={defaultWarehouse?.location ?? null}
                 supportEnabled={tenant.activeModules.includes("support")}
               />
               <div className="flex flex-1 min-h-0 overflow-hidden">

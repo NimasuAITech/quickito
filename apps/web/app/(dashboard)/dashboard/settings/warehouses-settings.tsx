@@ -130,7 +130,7 @@ export function WarehousesSettings({
   }
 
   return (
-    <section className="mt-10 pt-8 border-t border-border space-y-5">
+    <section id="warehouses" className="mt-10 pt-8 border-t border-border space-y-5">
       <div>
         <div className="flex items-center gap-2">
           <Warehouse className="h-4 w-4 text-primary" />

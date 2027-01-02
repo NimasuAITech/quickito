@@ -4,7 +4,7 @@
 import { quickitoVerticalModules } from "@nimasu/quickito";
 import { can, toQkUser } from "@nimasu/qk-shared";
 import type { QkAction } from "@nimasu/qk-shared";
-import type { NavItem, TenantUser, EduUser, QkUser } from "@nimasu/types";
+import type { NavItem, TenantUser, QkUser } from "@nimasu/types";
 
 export const ACTIVE_VERTICAL = "quickito";
 
@@ -17,9 +17,9 @@ export { verticalSettingsTabs } from "./vertical-settings-tabs";
 export async function resolveVerticalUsers(
   tenantUser: TenantUser,
   tenantId: string
-): Promise<{ eduUser: EduUser; qkUser: QkUser }> {
+): Promise<{ qkUser: QkUser }> {
   const qkUser = await toQkUser(tenantUser, tenantId);
-  return { eduUser: { ...tenantUser, eduRoles: [] }, qkUser };
+  return { qkUser };
 }
 
 const NAV_PERMISSION: Record<string, QkAction[]> = {
@@ -40,7 +40,7 @@ const NAV_PERMISSION: Record<string, QkAction[]> = {
 
 export function filterNavItems(
   navItems: NavItem[],
-  ctx: { tenantUser: TenantUser; eduUser: EduUser; qkUser: QkUser }
+  ctx: { tenantUser: TenantUser; qkUser: QkUser }
 ): { navItems: NavItem[]; readOnlyModules: string[] } {
   const isPlatformAdmin =
     ctx.tenantUser.tenantRole === "owner" || ctx.tenantUser.tenantRole === "admin";

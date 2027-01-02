@@ -11,8 +11,6 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@mux/mux-node": "^15.0.0",
-    "@mux/mux-player-react": "^3.13.2",
     "@nimasu/auth": "workspace:*",
     "@nimasu/config": "workspace:*",
     "@nimasu/core-rbac": "workspace:*",
