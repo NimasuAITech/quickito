@@ -109,45 +109,77 @@ async function callLocal(messages: ChatMessage[], opts: CallModelOpts): Promise<
   return { content, aiAvailable: true };
 }
 
-// Delegate to the platform gateway. Imported dynamically so a missing LITELLM
-// env can't throw at module load — only inside this branch, and it's caught.
-async function callGateway(messages: ChatMessage[], opts: CallModelOpts): Promise<CallModelResult> {
-  const model = (opts.model || process.env.LITELLM_MODEL || process.env.QK_AI_MODEL || "gpt-4o-mini") as never;
-  const customBaseUrl = opts.baseUrl || (opts.apiKey ? process.env.LITELLM_BASE_URL : undefined);
-  if (customBaseUrl) {
-    const cleanBase = customBaseUrl.replace(/\/$/, "");
-    const hasPath = /^https?:\/\/[^/]+\/.+/.test(cleanBase);
-    const endpoint = hasPath ? `${cleanBase}/chat/completions` : `${cleanBase}/v1/chat/completions`;
-    const apiKey = opts.apiKey || process.env.LITELLM_API_KEY;
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-      },
-      body: JSON.stringify({
+async function recordTenantAiUsage(
+  tenantId: string,
+  moduleId: string,
+  model: string,
+  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number }
+) {
+  try {
+    const { withTenant, aiUsageEvents } = await import("@nimasu/qk-db");
+    const promptTokens = usage?.prompt_tokens ?? 0;
+    const completionTokens = usage?.completion_tokens ?? 0;
+    const totalTokens = usage?.total_tokens ?? promptTokens + completionTokens;
+    const costUsd = (totalTokens / 1e6) * 0.5;
+    await withTenant(tenantId, async (tx) => {
+      await tx.insert(aiUsageEvents).values({
+        tenantId,
+        moduleId,
         model,
-        messages,
-        temperature: opts.temperature ?? 0,
-        ...(opts.maxTokens ? { max_tokens: opts.maxTokens } : {}),
-        stream: false,
-      }),
+        promptTokens,
+        completionTokens,
+        costUsd: costUsd.toFixed(6),
+      });
     });
-    if (!res.ok) {
-      throw new Error(`AI gateway returned ${res.status}`);
-    }
-    const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-    return { content: json.choices?.[0]?.message?.content ?? "", aiAvailable: true };
+  } catch {
+    // Non-fatal: metering failure should not break AI responses.
   }
-  if (!process.env.LITELLM_BASE_URL) {
-    return { content: "", aiAvailable: false, note: "No AI gateway URL configured." };
+}
+
+// Per-tenant AI Gateway: requires tenant-configured API key (or baseUrl) so one
+// tenant never silently consumes another tenant's or the host's credentials.
+async function callGateway(messages: ChatMessage[], opts: CallModelOpts): Promise<CallModelResult> {
+  if (!opts.apiKey && !opts.baseUrl) {
+    return {
+      content: "",
+      aiAvailable: false,
+      note: "Configure your AI Gateway endpoint and API key in Settings → AI Gateway.",
+    };
   }
-  const { chat } = await import("@nimasu/platform-ai-gateway");
-  const response = await chat(opts.tenantId, messages, {
-    model,
-    moduleId: opts.moduleId,
-    ...(opts.userId ? { userId: opts.userId } : {}),
+  const model = (opts.model || process.env.LITELLM_MODEL || "gpt-4o-mini") as never;
+  const customBaseUrl = opts.baseUrl || process.env.LITELLM_BASE_URL;
+  if (!customBaseUrl) {
+    return {
+      content: "",
+      aiAvailable: false,
+      note: "Configure your AI Gateway Endpoint URL in Settings → AI Gateway.",
+    };
+  }
+  const cleanBase = customBaseUrl.replace(/\/$/, "");
+  const hasPath = /^https?:\/\/[^/]+\/.+/.test(cleanBase);
+  const endpoint = hasPath ? `${cleanBase}/chat/completions` : `${cleanBase}/v1/chat/completions`;
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(opts.apiKey ? { Authorization: `Bearer ${opts.apiKey}` } : {}),
+    },
+    body: JSON.stringify({
+      model,
+      messages,
+      temperature: opts.temperature ?? 0,
+      ...(opts.maxTokens ? { max_tokens: opts.maxTokens } : {}),
+      stream: false,
+    }),
   });
-  return { content: response.content ?? "", aiAvailable: true };
+  if (!res.ok) {
+    throw new Error(`AI gateway returned ${res.status}`);
+  }
+  const json = (await res.json()) as {
+    choices?: { message?: { content?: string } }[];
+    usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+  };
+  void recordTenantAiUsage(opts.tenantId, opts.moduleId, String(model), json.usage);
+  return { content: json.choices?.[0]?.message?.content ?? "", aiAvailable: true };
 }
 
